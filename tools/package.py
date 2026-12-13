@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import sys
 import subprocess
+import shutil
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 BASE = Path(__file__).resolve().parents[1]
@@ -17,7 +18,7 @@ PLUGIN = "GameData/Farbound/Plugins/Farbound.dll"
 def archive(worlds):
     option = "full" if worlds else "core"
     output = DIR / f"Farbound-{VERSION}-{option}.zip"
-    files = {PLUGIN: DLL, "START-HERE.txt": BASE / "docs/Start-Windows.txt", "README.md": BASE / "README.md",
+    files = {"Install-Farbound.ps1": BASE / "tools/Install-Farbound.ps1", PLUGIN: DLL, "START-HERE.txt": BASE / "docs/Start-Windows.txt", "README.md": BASE / "README.md",
              "tools/diagnostics/ksp_log.py": BASE / "tools/diagnostics/ksp_log.py"}
     for doc in (BASE / "docs").glob("*.md"):
         files[doc.relative_to(BASE).as_posix()] = doc
@@ -29,6 +30,11 @@ def archive(worlds):
         maps = MOD / "Systems/PluginData"
         for path in [*maps.glob("*.png"), *maps.glob("Weather/*.png"), maps / "Weather/Clouds.cfg"]:
             files[path.relative_to(BASE).as_posix()] = path
+    prefix = "GameData/Farbound/"
+    manifest = "".join(
+        f"{sha256(path.read_bytes()).hexdigest()}  {name[len(prefix):]}\n"
+        for name, path in sorted(files.items()) if name.startswith(prefix) and path.is_file()
+    )
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as z:
         for name, path in sorted(files.items()):
             if not path.is_file() or path.is_symlink() or BASE not in path.resolve().parents:
@@ -41,8 +47,23 @@ def archive(worlds):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             z.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=7)
+        info = ZipInfo("Farbound.sha256", date_time=(2026, 12, 13, 0, 0, 0))
+        info.create_system = 3
+        info.external_attr = 0o100644 << 16
+        z.writestr(info, manifest.encode("ascii"), compress_type=ZIP_DEFLATED)
     with ZipFile(output) as z:
         paths = z.namelist()
+        verified = set()
+        for line in z.read("Farbound.sha256").decode("ascii").splitlines():
+            digest, relative = line.split("  ", 1)
+            if not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:cfg|png|dll)", relative):
+                raise SystemExit(f"Invalid game path {relative}")
+            path = prefix + relative
+            if path in verified or digest != sha256(z.read(path)).hexdigest():
+                raise SystemExit(f"Manifest mismatch at {path}")
+            verified.add(path)
+        if verified != set(n for n in paths if n.startswith(prefix)):
+            raise SystemExit("Some files are missing from the Windows installation manifest")
         if z.testzip() or len(paths) != len(set(n.casefold() for n in paths)):
             raise SystemExit("Archive integrity failure.")
         if [n for n in paths if n.lower().endswith('.dll')] != [PLUGIN] or z.read(PLUGIN)[:2] != b'MZ':
@@ -69,3 +90,5 @@ if __name__ == "__main__":
     hashes = archive(True) + archive(False)
     (DIR / 'SHA256SUMS').write_bytes(hashes.encode())
     print(hashes, end="")
+    if shutil.which("pwsh"):
+        subprocess.run([sys.executable, "tests/Windows/setup.py", VERSION], cwd=BASE, check=True)

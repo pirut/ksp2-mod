@@ -20,8 +20,16 @@ The mod is compiled. You do not need the .NET SDK, Python or a C compiler.
    Correct path    GameData\Farbound\Plugins\Farbound.dll
    Wrong path      GameData\GameData\Farbound\Plugins\Farbound.dll
 
+   Optional check after copying, from PowerShell in the extracted folder
+   .\Install-Farbound.ps1 -KspRoot 'D:\Games\KSP Test'
+
+   Replace the path with your test folder. If script execution is
+   restricted, leave it that way and use the manual steps above.
+
 4. Run KSP_x64.exe from the test copy. Create a NEW Sandbox save.
-   Click the teal orbit icon or press Ctrl + Shift + B.
+   Click the teal orbit icon or press Ctrl + Shift + B. On Home, click
+   Check installation, then Check Full or Check Core to match this ZIP.
+   Resolve missing parts and worlds before starting a mission.
 
 5. Open Explore, then Flight school, then Landing simulator. Start on
    Minmus. Try the guided run, then take over for the last few metres.

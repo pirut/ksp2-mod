@@ -42,7 +42,7 @@ namespace Farbound
                 GameEvents.onGameStateSaved.Add(Saved);
                 GameEvents.onGameStatePostLoad.Add(Loaded);
                 GameEvents.onVesselSOIChanged.Add(Crossing);
-                Catalog();
+                Catalog(Note);
                 Note("catalog end");
             }
             catch (Exception e) { Fault("catalog", e); }
@@ -109,7 +109,7 @@ namespace Farbound
             {"fbPatina", "fbWeathering"}, {"fbHarp", "fbPlasmaNoise"}, {"fbRuler", "fbParallax"}
         };
 
-        private static void Catalog()
+        internal static void Catalog(Action<string> report)
         {
             // Assembly presence is evidence of loading only, not a successful
             // connection, working visuals, patch execution or API compatibility.
@@ -122,7 +122,7 @@ namespace Farbound
             foreach (string name in new[] { "ModuleManager", "Kopernicus", "Kerbalism", "EVEManager", "LmpClient" })
             {
                 Version version;
-                Note("mod " + name + " " + (modules.TryGetValue(name, out version) ? version.ToString() : "absent"));
+                report("mod " + name + " " + (modules.TryGetValue(name, out version) ? version.ToString() : "absent"));
             }
 
             var parts = PartLoader.LoadedPartsList;
@@ -135,7 +135,7 @@ namespace Farbound
                 "FarboundMethane", "FarboundHelium", "FarboundMetal", "FarboundCartridge", "FarboundPulseCell" })
             {
                 PartResourceDefinition def = PartResourceLibrary.Instance.GetDefinition(name);
-                Note("resource " + name + (def == null ? " missing" : def.density > 0 ? " ok" : " density"));
+                report("resource " + name + (def == null ? " missing" : def.density > 0 ? " ok" : " density"));
             }
 
             foreach (string name in new[] { "farboundSparWing", "farboundSparControl", "farboundSparTail",
@@ -144,38 +144,38 @@ namespace Farbound
                 "FBSieve", "FBBloom", "FBQuartz", "FBPrism", "FBCoda", "FBLeaf", "FBGrove",
                 "FBDuplex", "FBClimb", "FBIngot", "FBWisp", "FBQuarters", "FBServiceDrum", "FBGenerator",
                 "FBHarvester", "FBAssembly", "FBSpine", "FBPier", "FBMooring", "FBArc" })
-                CheckPart(parts, name);
+                CheckPart(report, parts, name);
 
             if (modules.ContainsKey("Kerbalism") && !parts.Exists(p => p != null && p.name != null && Instruments.ContainsKey(p.name)))
-                Note("instruments omitted");
+                report("instruments omitted");
             else
             {
-                Note("instruments detected");
+                report("instruments detected");
                 var defs = GameDatabase.Instance.GetConfigNodes("EXPERIMENT_DEFINITION");
                 foreach (var item in Instruments)
                 {
-                    CheckPart(parts, item.Key);
+                    CheckPart(report, parts, item.Key);
                     int count = 0;
                     foreach (var def in defs) if (def.GetValue("id") == item.Value) count++;
-                    Note("experiment " + item.Value + (count == 1 ? " ok" : count == 0 ? " missing" : " duplicate"));
+                    report("experiment " + item.Value + (count == 1 ? " ok" : count == 0 ? " missing" : " duplicate"));
                 }
             }
 
-            CheckBody(bodies, "Sun", null);
-            CheckBody(bodies, "Kerbin", "Sun");
+            CheckBody(report, bodies, "Sun", null);
+            CheckBody(report, bodies, "Kerbin", "Sun");
             bool systems = bodies.Exists(b => b != null && b.bodyName != null && Parents.ContainsKey(b.bodyName)) ||
                            parts.Exists(p => p != null && p.name == "farboundLongwave");
-            Note("systems " + (systems ? "detected" : "absent"));
+            report("systems " + (systems ? "detected" : "absent"));
             if (!systems) return;
-            CheckPart(parts, "farboundLongwave");
-            foreach (var item in Parents) CheckBody(bodies, item.Key, item.Value);
+            CheckPart(report, parts, "farboundLongwave");
+            foreach (var item in Parents) CheckBody(report, bodies, item.Key, item.Value);
         }
 
-        private static void CheckPart(List<AvailablePart> parts, string name)
+        private static void CheckPart(Action<string> report, List<AvailablePart> parts, string name)
         {
             var hits = parts.FindAll(p => p != null && p.name == name);
             string result = hits.Count == 0 ? "missing" : hits.Count > 1 ? "duplicate" : CheckPrefab(name, hits[0].partPrefab);
-            Note("part " + name + " " + result);
+            report("part " + name + " " + result);
         }
 
         private static string CheckPrefab(string name, Part p)
@@ -248,11 +248,11 @@ namespace Farbound
             return "ok";
         }
 
-        private static void CheckBody(List<CelestialBody> bodies, string name, string parent)
+        private static void CheckBody(Action<string> report, List<CelestialBody> bodies, string name, string parent)
         {
             var hits = bodies.FindAll(b => b != null && b.bodyName == name);
             string result = hits.Count == 0 ? "missing" : hits.Count > 1 ? "duplicate" : Inspect(hits[0], name, parent);
-            Note("body " + name + " " + result);
+            report("body " + name + " " + result);
         }
 
         private static string Inspect(CelestialBody b, string name, string parent)

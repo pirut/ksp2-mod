@@ -17,6 +17,33 @@ internal static class Tests
     }
     private static void Main()
     {
+        foreach (bool full in new[] { false, true })
+        foreach (bool omit in new[] { false, true })
+        {
+            var catalog = new CatalogReport();
+            catalog.Accept("mod ModuleManager 4.2.3");
+            if (omit) catalog.Accept("mod Kerbalism 3.0");
+            if (full) catalog.Accept("mod Kopernicus 1.12.5");
+            catalog.Accept("systems " + (full ? "detected" : "absent"));
+            catalog.Accept("instruments " + (omit ? "omitted" : "detected"));
+            for (int i = 0; i < (full ? 44 : 43) - (omit ? 9 : 0); ++i) catalog.Accept("part P" + i + " ok");
+            for (int i = 0; i < 9; ++i)
+            {
+                catalog.Accept("resource R" + i + " ok");
+                if (!omit) catalog.Accept("experiment E" + i + " ok");
+            }
+            for (int i = 0; i < (full ? 15 : 2); ++i) catalog.Accept("body B" + i + " ok");
+            catalog.Finish(full, "1.12.5");
+            Expect(catalog.Problems.Count == 0);
+            catalog.Finish(!full, "1.12.5");
+            Expect(catalog.Problems.Count == 1);
+            catalog.Accept("part P0 ok");
+            catalog.Accept("body Sample missing");
+            Expect(catalog.Problems.Count == 3);
+        }
+        var incomplete = new CatalogReport();
+        incomplete.Finish(true, "1.10");
+        Expect(incomplete.Problems.Count >= 4);
         Expect(YardMath.Price(0.001) == 1);
         Expect(YardMath.Price(11.0) == 110);
         Expect(YardMath.Price(1.501) == 16);

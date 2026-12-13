@@ -24,13 +24,23 @@ Use a **built ZIP**. The green Code button downloads source without a DLL or gen
 
 1. Find the KSP folder containing `KSP_x64.exe`. In Steam, open the game's **Manage → Browse local files**. Copy the game folder to a separate test location and make that copy your CKAN instance. Install the dependencies for your chosen archive.
 2. Extract the ZIP. Copy the **Farbound** folder from inside its **GameData** directory into the copy's **GameData**. Confirm that `GameData\Farbound\Plugins\Farbound.dll` exists. Do not nest two GameData folders or overwrite Squad.
-3. Run the copy's `KSP_x64.exe` and create a new Sandbox save. Click the teal orbit icon or press **Ctrl + Shift + B**. With the full build, confirm that Oriven and Caldris appear in the Tracking Station before playing.
+3. Run the copy's `KSP_x64.exe` and create a new Sandbox save. Click the teal orbit icon or press **Ctrl + Shift + B**. Open **Home → Check installation** and choose your archive to scan loaded parts, resources, experiments and bodies. With the full build, confirm that Oriven and Caldris appear in the Tracking Station before playing.
 4. For a short test, open **Explore → Flight school → Landing simulator**. Pick Minmus and try the guided descent. Then build a small stock rocket and take the [practice flight](docs/Exploration.md).
 5. For a first colony, launch a crewed **Farbound Hearth**, land off the pad or establish a stable orbit, and select **Colonies → Establish site**. Your first 40 remaining kits can pay for a shipyard and greenhouse. File a small probe from **Shipyard** in the VAB to try a local build.
 
 **Trying the previous preview?** Use another clean test copy and save. Move any old Farbound folder outside GameData before copying the new one. Never merge two versions. The settlement reader understands the prior format, but live migrations and switching planet packs are untested. Keep all multiplayer clients on the same build.
 
 Optional additions include [Luna Multiplayer](docs/Multiplayer.md) for shared expeditions and [EVE Redux](docs/Worlds.md#optional-cloud-layers) for cloud layers. Leave both out for the first single-player check. If a dependency fails, exit before opening any save that relies on it. To remove Farbound, discard the separate test installation or remove only its Farbound folder and stop using saves containing its parts or worlds.
+
+### Optional Windows file check
+
+After copying, open PowerShell in the extracted ZIP folder. Point this command at your test copy.
+
+```powershell
+.\Install-Farbound.ps1 -KspRoot 'D:\Games\KSP Test'
+```
+
+The command checks the SHA-256 hash of each expected mod file, looks for a single ModuleManager DLL and checks for Kopernicus in the full build. It leaves the installation untouched. For a fresh test copy with dependencies already installed, add `-Install` to copy the files for you. Close KSP first. The helper refuses to replace an existing Farbound folder. It does not fetch dependencies, verify their versions, start KSP or access saves. If Windows blocks the script, use the manual steps above.
 
 ## Flight manual
 

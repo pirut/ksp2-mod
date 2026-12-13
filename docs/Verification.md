@@ -2,7 +2,11 @@
 
 **Live acceptance is pending.** The assembly can compile against reference DLLs without loading a ship, running a KSP scene or executing a ModuleManager patch. The diagnostic below reads the game's live data on demand. Its log checker distinguishes missing evidence from an observed failure.
 
-## Quick check
+## Check from the game
+
+At the Space Center, press **Ctrl + Shift + B → Home → Check installation**. Select **Check Core** or **Check Full** to match the archive you extracted. This reads the live catalog without launching a flight, changing your save or requiring a diagnostic flag. The two stock reference bodies are the Sun and Kerbin. The full check adds the thirteen new bodies for fifteen in all. Resolve missing dependencies before opening saves with modded craft. A passing result still leaves flight, rendering, physics, network play and persistence to check.
+
+## Optional log and reload check
 
 1. Use a separate, clean KSP 1.12.5 installation with ModuleManager, the built Farbound package and a disposable save. For a second run, install the [optional worlds](Worlds.md) and Kopernicus dependencies **before** creating a separate save.
 2. Add `-farbound-smoke` to the game's launch options. Alternatively, create `GameData/FarboundDiagnostics.cfg` with the short config below. Use either activation method.
@@ -50,7 +54,7 @@ Record the KSP version, plugin build, dependency versions, test conditions, obse
 | Check | Evidence needed |
 | --- | --- |
 | [Design](Workshop.md) and [base sections](Architecture.md) | Change a wing and its finish, mirror it, reload the design, test lift and collision. Attach and remove powered sections and verify the displayed capacity changes. Preview the Arc in the editor, launch stowed, deploy in orbit and verify its rotation, clearance check and power loss behavior after a save cycle. |
-| [Flight](Flight.md), [audio](Ambience.md) and [exploration](Exploration.md) | Check the toolbar, scene switches, staging, a controlled landing, experiment transmission, recovery and campaign progress after reload. Check that closing the window restores input. |
+| [Flight](Flight.md), [Studio](Ambience.md) and [exploration](Exploration.md) | Check the toolbar, scene switches, staging, a controlled landing, experiment transmission, recovery and campaign progress after reload. Check that closing the window restores input. |
 | [Industry](Industry.md) and [settlements](Settlements.md) | Found a crewed site, start a process, then remove power. Compare production, heat and storage through time warp, unloading and reloading. Physically deliver one Courier load and check a scheduled delivery through a save cycle. |
 | [Shipyard](Shipyard.md) | Build a small craft from local stock, inspect clearance before deployment, switch vessels and reload. Confirm exactly one new craft and one deduction. Test insufficient resources too. |
 | [Drives](Propulsion.md) and [worlds](Worlds.md) | Compare propellant use with the burn estimate. Test an early cutoff, a sphere transition, braking and capture at a new star. Check an actual landing, a Nerine splashdown, a gravity scan and a landmark sample. |

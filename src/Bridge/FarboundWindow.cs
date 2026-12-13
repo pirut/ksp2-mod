@@ -24,6 +24,8 @@ namespace Farbound
         private Rect area;
         private Vector2 scroll;
         private int controlId, driveView;
+        private CatalogReport report;
+        private bool checking;
         private static readonly string[] DriveViews = { "Propulsion and routes", "Binary navigation" };
         private readonly Vector2[] pageScroll = new Vector2[Titles.Length];
 
@@ -237,6 +239,9 @@ namespace Farbound
             GUILayout.Label(vessel != null && vessel.mainBody != null
                 ? vessel.vesselName + "   /   " + vessel.mainBody.bodyName : "Mission desk", heading);
             var sim = SettlementScenario.Current;
+            if (GUILayout.Button(checking ? "<  Back to missions" : "Check installation    /    Core or Full"))
+                checking = !checking;
+            if (checking) { Readiness(); return; }
             if (vessel != null && sim != null && sim.Ready && !LunaRelay.GuestMode && sim.Data.Sites.Count > 0)
                 NetworkReport(sim);
             GUILayout.Label("First flight", small);
@@ -278,6 +283,34 @@ namespace Farbound
                     scroll = Vector2.zero;
                 }
             }
+        }
+
+        private void Readiness()
+        {
+            string version = Versioning.version_major + "." + Versioning.version_minor + "." + Versioning.Revision;
+            GUILayout.Label("KSP " + version + "    /    Farbound " + typeof(FarboundWindow).Assembly.GetName().Version, small);
+            GUILayout.Label("Choose the archive you installed. Check what KSP loaded before starting an expedition.");
+            GUILayout.BeginHorizontal();
+            bool core = GUILayout.Button("Check Core");
+            bool full = GUILayout.Button("Check Full");
+            GUILayout.EndHorizontal();
+            if (core || full)
+            {
+                report = new CatalogReport();
+                try { FarboundSmoke.Catalog(report.Accept); }
+                catch (Exception ex) { report.Problems.Add("Scan interrupted (" + ex.GetType().Name + ")."); }
+                report.Finish(full, version);
+            }
+            if (report == null) return;
+            GUILayout.Label(report.Problems.Count == 0 ? "Catalog checks passed" : "Review the installation", heading);
+            GUILayout.Label(report.Parts + " parts    /    " + report.Resources + " resources    /    " +
+                report.Experiments + " experiments    /    " + report.Bodies + " bodies checked");
+            if (report.Mods.Count > 0) GUILayout.Label(string.Join("    /    ", report.Mods.ToArray()));
+            if (report.Omitted) GUILayout.Label("Kerbalism compatibility omits the nine science parts.");
+            foreach (string problem in report.Problems) GUILayout.Label(problem);
+            GUILayout.Label(report.Problems.Count == 0
+                ? "Next, try the flight school, launch a stock pod, quicksave and reload. This scan cannot test flight or persistence."
+                : "Quit before loading a save that depends on missing parts or worlds. Check that the right dependencies are installed.");
         }
 
         private void NetworkReport(SettlementScenario game)
