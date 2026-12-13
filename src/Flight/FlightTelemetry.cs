@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Farbound
@@ -8,10 +7,11 @@ namespace Farbound
     internal sealed class FlightTelemetry
     {
         internal readonly DriveVector[] Track = new DriveVector[49];
-        private readonly HashSet<string> resources = new HashSet<string>();
+        private readonly MixtureBudget resources = new MixtureBudget();
         internal Vessel Ship;
         internal double UT, Ap, Pe, Entry, Crossing, Node, BurnStart, DeltaV, Gravity, Heat;
-        internal string HotPart, Destination;
+        internal string HotPart, Destination, Limiting;
+        internal double Sustainable;
         internal DriveProfile Engine;
         internal NodeEstimate Estimate;
         internal DescentPlan Descent;
@@ -76,7 +76,7 @@ namespace Farbound
 
         private void SampleEngines()
         {
-            double mass = 0, thrust = 0, flow = 0, fuel = 0;
+            double mass = 0, thrust = 0, flow = 0;
             float pressure = (float)(Ship.staticPressurekPa / 101.325);
             resources.Clear();
             Heat = 0;
@@ -99,17 +99,31 @@ namespace Farbound
                     double vacuum = engine.atmosphereCurve.Evaluate(0);
                     if (!(isp > 0 && vacuum > 0)) continue;
                     double force = engine.maxThrust * (engine.thrustPercentage * 0.01) * isp / vacuum;
+                    double unitMass = 0;
+                    foreach (Propellant propellant in engine.propellants)
+                        unitMass += Weight(propellant);
+                    if (!(unitMass > 0)) continue;
+                    double rate = force / (isp * PhysicsGlobals.GravitationalAcceleration);
                     thrust += force;
-                    flow += force / (isp * PhysicsGlobals.GravitationalAcceleration);
-                    foreach (Propellant propellant in engine.propellants) resources.Add(propellant.name);
+                    flow += rate;
+                    foreach (Propellant propellant in engine.propellants)
+                        resources.Demand(propellant.name, rate * Weight(propellant) / unitMass);
                 }
             }
             foreach (Part part in Ship.parts)
                 foreach (PartResource resource in part.Resources)
-                    if (resource.flowState && resources.Contains(resource.resourceName))
-                        fuel += resource.amount * resource.info.density;
+                    if (resource.flowState)
+                        resources.Supply(resource.resourceName, resource.amount * resource.info.density);
 
-            Engine = new DriveProfile(mass, fuel, thrust, flow);
+            Sustainable = resources.Seconds(out Limiting);
+            Engine = new DriveProfile(mass, Sustainable * flow, thrust, flow);
+        }
+
+        private static double Weight(Propellant propellant)
+        {
+            if (propellant.ignoreForIsp) return 0;
+            PartResourceDefinition definition = PartResourceLibrary.Instance.GetDefinition(propellant.name);
+            return definition == null ? 0 : (double)propellant.ratio * definition.density;
         }
 
         internal static string Distance(double metres)

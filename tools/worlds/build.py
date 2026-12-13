@@ -12,7 +12,8 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 SYSTEMS = HERE.parents[1] / "GameData/Farbound/Systems"
-WORLDS = ("Silex", "Nerine", "Spindle", "Orisca", "Ravel", "Kest", "Pelago")
+WORLDS = ("Silex", "Nerine", "Spindle", "Orisca", "Ravel", "Kest", "Pelago",
+          "Ferrune", "Cairndel", "Mysa", "Tirin")
 WIDTH, HEIGHT = 1024, 512
 
 
@@ -60,7 +61,8 @@ def generate(model, out):
             data = data[end:]
         if data:
             raise ValueError(f"Unexpected data at end of {world} maps")
-    png(out / "Pelago_Rings.png", subprocess.check_output([str(model), "Rings"]) * 4, 4, 4)
+    for world, model_key in (("Pelago", "Rings"), ("Cairndel", "CairndelRings")):
+        png(out / f"{world}_Rings.png", subprocess.check_output([str(model), model_key]) * 4, 4, 4)
 
     # KSP skips PluginData. Players activate the entire Weather folder together
     # so EVE's texture references are live only when those assets are requested.

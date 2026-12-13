@@ -20,16 +20,43 @@ namespace Farbound
         internal readonly int[] Buildings = new int[6], Bonuses = new int[6];
         internal readonly double[] Stocks = new double[3];
 
+        internal SitePlan Plan = new SitePlan();
+        internal MiningLoop Mining;
+
+        internal string Install(SitePlan draft, bool air)
+        {
+            if (!Online || draft == null) return "Restore the Hearth before construction.";
+            string problem = draft.Problem(Orbital, air);
+            if (problem != null) return problem;
+            int price = draft.Quote(Plan);
+            double kits = Stock(Freight.Kits) - price;
+            if (kits < 0) return "Deliver " + Math.Ceiling(-kits) + " more kits.";
+            if (4 + 4 * (Level(Facility.Habitat) + draft.Count(Block.Quarters)) < Math.Min(Residents, Beds))
+                return "Move residents into permanent housing before recycling quarters.";
+            int depots = 1 + Level(Facility.Depot) + draft.Count(Block.Silo);
+            if (kits > Math.Max(120 * depots, Stock(Freight.Kits)))
+                return "Empty the stores or add space for cargo and recovered kits.";
+            if (draft.Count(Block.Silo) < Plan.Count(Block.Silo) &&
+                (Stock(Freight.Ore) > 1200 * depots || Stock(Freight.Propellant) > 1200 * depots || kits > 120 * depots))
+                return "Use the cargo or add another silo before removal.";
+            int globalBeds = 16 + 4 * draft.Count(Block.Quarters);
+            if (Residents + Recruits > globalBeds || Meals > globalBeds * 12)
+                return "Keep enough quarters for current residents, waiting recruits and meal reserves.";
+            Stocks[(int)Freight.Kits] = kits;
+            Plan = draft;
+            return null;
+        }
+
         internal int Level(Facility facility)
         {
             return Math.Min(facility == Facility.Shipyard ? 1 : 3, Buildings[(int)facility] + Bonuses[(int)facility]);
         }
-        internal int Beds { get { return 4 + 4 * Level(Facility.Habitat); } }
-        internal int Garden { get { return 2 + 4 * Level(Facility.Greenhouse); } }
-        internal bool HasYard { get { return Level(Facility.Shipyard) > 0; } }
+        internal int Beds { get { return 4 + 4 * (Level(Facility.Habitat) + Plan.Count(Block.Quarters)); } }
+        internal int Garden { get { return 2 + 4 * (Level(Facility.Greenhouse) + Plan.Count(Block.Garden)); } }
+        internal bool HasYard { get { return Level(Facility.Shipyard) > 0 || Plan.Port >= 0; } }
         internal double Capacity(Freight kind)
         {
-            return (kind == Freight.Kits ? 120 : 1200) * (1 + Level(Facility.Depot));
+            return (kind == Freight.Kits ? 120 : 1200) * (1 + Level(Facility.Depot) + Plan.Count(Block.Silo));
         }
         internal double Stock(Freight kind) { return Stocks[(int)kind]; }
         internal double Space(Freight kind) { return Math.Max(0, Capacity(kind) - Stock(kind)); }
@@ -87,12 +114,22 @@ namespace Farbound
         internal int Workers { get { return Math.Min(Beds, Math.Min(Residents, (int)Meals + Garden)); } }
         internal double MiningRate(int workers)
         {
-            return Orbital ? 0 : Yield * (1 + Level(Facility.Drill)) * (0.5 + 0.25 * workers);
+            return Orbital ? 0 : Yield * (1 + Level(Facility.Drill) + Plan.Count(Block.Bore))
+                * (1 + 0.25 * Plan.Count(Block.Scanner)) * (0.5 + 0.25 * workers);
         }
 
         internal double ProcessingRate(int workers)
         {
-            return Mode == Industry.Stockpile ? 0 : (12 + 6 * workers) * (1 + Level(Facility.Foundry));
+            return Mode == Industry.Stockpile ? 0 : (12 + 6 * workers) * (1 + Level(Facility.Foundry) + Plan.Count(Block.Refinery));
+        }
+
+        internal bool Step()
+        {
+            if (!Online) return false;
+            double meals = Meals, kits = Stocks[0], ore = Stocks[1], fuel = Stocks[2];
+            int population = Residents;
+            WorkDay();
+            return Residents != population || Meals != meals || Stocks[0] != kits || Stocks[1] != ore || Stocks[2] != fuel;
         }
 
         internal void WorkDay()
@@ -205,7 +242,8 @@ namespace Farbound
         {
             if (!Firsts.Add(key)) return;
             foreach (Settlement s in Sites)
-                if (s.Online && s.Residents + s.Recruits < 16) s.Recruits++;
+                if (s.Online) s.Recruits = Math.Min(16 + 4 * s.Plan.Count(Block.Quarters) - s.Residents,
+                    s.Recruits + 1 + s.Plan.Count(Block.Nursery));
         }
 
         internal bool LoadTrial(uint pod, Settlement source, Freight kind, double now)
@@ -249,8 +287,31 @@ namespace Farbound
             {
                 Days++;
                 LastUT += Day;
-                foreach (Settlement s in Sites) s.WorkDay();
-                foreach (FreightRoute r in Routes) r.RunDay(Days);
+                bool changed = false;
+                foreach (Settlement s in Sites)
+                {
+                    changed |= s.Step();
+                    if (s.Mining != null) changed |= s.Mining.Step(s, Days);
+                }
+                foreach (FreightRoute r in Routes)
+                {
+                    bool loaded = r.InTransit;
+                    r.RunDay(Days);
+                    changed |= r.InTransit != loaded;
+                }
+                // With no change this shift, the same inputs will produce exactly the
+                // same outputs until the next eligible delivery or departure. Stop
+                // one day early so the normal ordering still applies on the event.
+                if (changed || now - LastUT < Day || now > 1e16) continue;
+                long skip = (long)Math.Floor((now - LastUT) / Day);
+                foreach (FreightRoute r in Routes)
+                    if (r.Due > Days && r.Hold == null) skip = Math.Min(skip, r.Due - Days - 1);
+                foreach (Settlement s in Sites)
+                    if (s.Mining != null && s.Mining.Due > Days && s.Mining.Available(s))
+                        skip = Math.Min(skip, s.Mining.Due - Days - 1);
+                if (skip <= 0) continue;
+                Days += skip;
+                LastUT += Day * skip;
             }
             return now - LastUT < Day;
         }

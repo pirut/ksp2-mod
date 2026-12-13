@@ -50,7 +50,7 @@ namespace Farbound
         }
 
         // Stock locations are virtual research zones. No new terrain is placed.
-        // The six geological targets correspond to the Farbound biome masks.
+        // Geological targets correspond to the Farbound biome masks.
         // Aim at the western arm of Harbor Crescent rather than its lagoon.
         internal static readonly FieldSite[] Catalog =
         {
@@ -92,7 +92,19 @@ namespace Farbound
                 "A smooth gravity profile below a bright ray favours a thin surface layer. Check whether the brightest grains spread outward from the same impact centre."),
             new FieldSite("Kest", "Twin Chimneys", "TwinChimneys", 27, -128, 0,
                 "Did the two peaks grow upward, or did their surroundings wear away?",
-                "A harder vein can outlast the softer material surrounding it. Matching dense cores in both peaks would help explain why these two columns survived.")
+                "A harder vein can outlast the softer material surrounding it. Matching dense cores in both peaks would help explain why these two columns survived."),
+            new FieldSite("Ferrune", "Anvil Steps", "AnvilSteps", 18, 56, 0,
+                "Why are the dark plates on the sunny slope split into blocks?",
+                "A hot surface expands against a cooler interior. Repeated heating and cooling can propagate small cracks across metal-rich rock, even on an airless world."),
+            new FieldSite("Cairndel", "Mirror Fan", "MirrorFan", -35, -66, 0,
+                "How could ejecta collect so close to the rim?",
+                "A fragment leaving level ground at 45 degrees travels roughly speed squared divided by gravity. The same small impact spreads material over a much shorter distance in this strong gravity."),
+            new FieldSite("Mysa", "Broken Loom", "BrokenLoom", -12, 117, 0,
+                "Can the companion stretch the ground along a preferred direction?",
+                "Tidal acceleration across a world scales with the companion's mass divided by separation cubed. Compare the fracture directions with the line joining the two centres."),
+            new FieldSite("Tirin", "Pearl Gates", "PearlGates", 24, -134, 0,
+                "Why might frost survive under the arching rims?",
+                "A wall can interrupt direct sunlight. A cool shaded floor loses volatile molecules more slowly than the exposed rim. Compare the brightness of slopes facing opposite directions.")
         };
 
         internal static FieldSite For(string body)

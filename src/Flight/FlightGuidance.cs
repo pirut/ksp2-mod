@@ -1,7 +1,48 @@
 using System;
+using System.Collections.Generic;
 
 namespace Farbound
 {
+    // Combine simultaneous engine demand by propellant. A mixed bank can only
+    // hold full thrust until its first required mass-bearing resource runs out.
+    internal sealed class MixtureBudget
+    {
+        private struct Feed { internal double Available, Rate; }
+        private readonly Dictionary<string, Feed> feeds = new Dictionary<string, Feed>(StringComparer.Ordinal);
+        internal void Clear() => feeds.Clear();
+
+        internal void Demand(string name, double rate)
+        {
+            if (string.IsNullOrEmpty(name) || !(rate > 0) || !DriveMath.Finite(rate)) return;
+            Feed feed;
+            feeds.TryGetValue(name, out feed);
+            feed.Rate += rate;
+            feeds[name] = feed;
+        }
+
+        internal void Supply(string name, double mass)
+        {
+            Feed feed;
+            if (!(mass > 0) || !DriveMath.Finite(mass) || !feeds.TryGetValue(name, out feed)) return;
+            feed.Available += mass;
+            feeds[name] = feed;
+        }
+
+        internal double Seconds(out string limiting)
+        {
+            limiting = null;
+            double seconds = double.PositiveInfinity;
+            foreach (var item in feeds)
+            {
+                double end = item.Value.Available / item.Value.Rate;
+                if (end >= seconds) continue;
+                seconds = end;
+                limiting = item.Key;
+            }
+            return DriveMath.Finite(seconds) ? seconds : 0;
+        }
+    }
+
     internal struct DescentPlan
     {
         internal double ImpactTime, BrakeHeight, IgnitionTime;

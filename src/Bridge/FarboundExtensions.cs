@@ -4,9 +4,10 @@ using System.Collections.Generic;
 namespace Farbound
 {
     /// <summary>Registration lives until disposal. Use the game thread for all calls.</summary>
-    public static class FarboundExtensions
+    public static partial class FarboundExtensions
     {
-        public const int ApiVersion = 1;
+        public const int ApiVersion = 2;
+
         private static readonly List<Panel> panels = new List<Panel>();
         internal static Panel[] Snapshot { get; private set; } = new Panel[0];
 

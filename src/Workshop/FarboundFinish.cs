@@ -33,6 +33,12 @@ namespace Farbound
         internal bool SetTint(int rgb, bool newVariant = false)
         {
             if (rgb < 0 && tint < 0) return false;
+            FarboundWing spar = part.FindModuleImplementing<FarboundWing>();
+            if (spar != null && spar.SetPaint(rgb, spar.accent))
+            {
+                tint = rgb;
+                return true;
+            }
             if (originals == null) originals = new Dictionary<Renderer, Color>();
             bool changed = false;
             var block = new MaterialPropertyBlock();

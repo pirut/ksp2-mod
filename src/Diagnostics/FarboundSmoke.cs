@@ -99,7 +99,8 @@ namespace Farbound
         {
             {"Oriven", "Sun"}, {"Silex", "Oriven"}, {"Nerine", "Oriven"}, {"Spindle", "Nerine"},
             {"Caldris", "Sun"}, {"Orisca", "Caldris"}, {"Pelago", "Caldris"}, {"Ravel", "Pelago"},
-            {"Kest", "Pelago"}
+            {"Kest", "Pelago"}, {"Ferrune", "Oriven"}, {"Cairndel", "Caldris"}, {"Mysa", "Oriven"},
+            {"Tirin", "Mysa"}
         };
         private static readonly Dictionary<string, string> Instruments = new Dictionary<string, string>
         {
@@ -131,13 +132,14 @@ namespace Farbound
                 throw new InvalidOperationException("KSP catalog not ready");
 
             foreach (string name in new[] { "FarboundKits", "FarboundManifest", "FarboundPellets", "FarboundHydrogen",
-                "FarboundMethane", "FarboundHelium", "FarboundMetal", "FarboundCartridge" })
+                "FarboundMethane", "FarboundHelium", "FarboundMetal", "FarboundCartridge", "FarboundPulseCell" })
             {
                 PartResourceDefinition def = PartResourceLibrary.Instance.GetDefinition(name);
                 Note("resource " + name + (def == null ? " missing" : def.density > 0 ? " ok" : " density"));
             }
 
-            foreach (string name in new[] { "farboundSparWing", "FarboundHearth", "FarboundCourier",
+            foreach (string name in new[] { "farboundSparWing", "farboundSparControl", "farboundSparTail",
+                "FBCadence", "FBPulseVault", "FarboundHearth", "FarboundCourier",
                 "FBKite", "FBTern", "FBVault3", "FBVault16", "FBRook", "FBHydrogen16", "FBHydrogen72",
                 "FBSieve", "FBBloom", "FBQuartz", "FBPrism", "FBCoda", "FBLeaf", "FBGrove",
                 "FBDuplex", "FBClimb", "FBIngot", "FBWisp", "FBQuarters", "FBServiceDrum", "FBGenerator",
@@ -188,6 +190,11 @@ namespace Farbound
             }
             switch (name)
             {
+                case "FBCadence": return p.Modules.Contains("FarboundPulseDrive") ? "ok" : "module";
+                case "FBPulseVault": return Tank(p, "FarboundPulseCell");
+                case "farboundSparControl": case "farboundSparTail":
+                    return p.Modules.Contains("FarboundWing") && p.Modules.Contains("FarboundFinish") &&
+                           p.Modules.Contains("ModuleControlSurface") ? "ok" : "module";
                 case "farboundSparWing":
                     return p.Modules.Contains("FarboundWing") && p.Modules.Contains("FarboundFinish") &&
                            p.Modules.Contains("ModuleLiftingSurface") ? "ok" : "module";

@@ -6,7 +6,8 @@ namespace Farbound
 {
     public static class FlightPanel
     {
-        private static readonly string[] Pages = { "Orbit", "Maneuver", "Descent", "Parts" };
+        public static bool Planning { get; internal set; }
+        private static readonly string[] Pages = { "Orbit", "Maneuver", "Descent", "Parts", "Systems" };
         private static int page, partPage;
         private static string filter = "";
         private static Part selected;
@@ -43,7 +44,8 @@ namespace Farbound
                 case 0: OrbitPage(deck); break;
                 case 1: Maneuver(sample); break;
                 case 2: Landing(sample); break;
-                case 3: Parts(ship); return;
+                case 3: Parts(ship); break;
+                case 4: FlightSystems.Instance?.DrawLive(ship); break;
             }
             if (TimeWarp.CurrentRate > 1 && GUILayout.Button("Return to 1×"))
             {
@@ -81,7 +83,8 @@ namespace Farbound
                     GUILayout.Label("Map rings    Cyan  atmosphere    Violet  SOI    Gold  thrust");
             }
             GUILayout.Label("Hottest part  " + data.HotPart + "    " + data.Heat.ToString("P0"));
-            if (ship.IsControllable && !ship.packed && ship.Autopilot != null)
+            if (ship.IsControllable && !ship.packed && ship.Autopilot != null && !FlightDriver.Pause &&
+                LunaRelay.CanControl(ship))
             {
                 GUILayout.BeginHorizontal();
                 Sas(ship, "Hold", VesselAutopilot.AutopilotMode.StabilityAssist);
@@ -113,6 +116,7 @@ namespace Farbound
             Vessel ship = data.Ship;
             double stop = time - margin;
             if ((pilot == null || (!pilot.Armed && !pilot.Watching)) && ship.IsControllable &&
+                !FlightDriver.Pause && LunaRelay.CanControl(ship) &&
                 ship.altitude > ship.mainBody.atmosphereDepth && TimeWarp.CurrentRate <= 1 &&
                 FlightGuidance.MayWarp(Planetarium.GetUniversalTime(), stop, data.Crossing, data.Entry,
                                        data.HasBurn ? data.BurnStart : data.Node) &&
@@ -129,6 +133,9 @@ namespace Farbound
                 return;
             }
             GUILayout.Label("First node    " + data.DeltaV.ToString("N1") + " m/s    in " + TimeLeft(data.Node - data.UT));
+            if (data.Limiting != null)
+                GUILayout.Label("Full thrust up to " + TimeLeft(data.Sustainable) + "    First shortage  " +
+                    (PartResourceLibrary.Instance.GetDefinition(data.Limiting)?.displayName ?? data.Limiting));
             if (!data.HasBurn)
             {
                 GUILayout.Label("Activate the intended engines at zero throttle to calculate ignition.");
@@ -146,7 +153,7 @@ namespace Farbound
                 GUILayout.Label("Gold points trace the predicted powered arc in the map.");
             else
                 GUILayout.Label("Preview requires map guides, a future start and a burn within one vacuum patch.");
-            GUILayout.Label("Assumes aligned active engines, fixed pressure and full throttle. Check tank mixtures and staging.");
+            GUILayout.Label("Assumes aligned active engines, fixed pressure and full throttle. Check crossfeed, power and staging.");
         }
 
         private static void Landing(FlightTelemetry data)
@@ -159,6 +166,7 @@ namespace Farbound
             double twr = data.Engine.Force / (data.Engine.Mass * data.Gravity);
             GUILayout.Label("Active TWR " + twr.ToString("N2") +
                             (twr >= 1 ? "    Hover " + (1 / twr).ToString("P0") : "    Cannot hover"));
+            if (data.Limiting != null) GUILayout.Label("Full thrust up to " + TimeLeft(data.Sustainable));
             if (!data.Descending) GUILayout.Label("Descent cues appear while falling above terrain.");
             else
             {

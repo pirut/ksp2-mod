@@ -2,16 +2,16 @@ using System;
 using KSP.UI.Screens;
 using UnityEngine;
 
-[assembly: KSPAssembly("Farbound", 0, 1)]
+[assembly: KSPAssembly("Farbound", 0, 2)]
 
 namespace Farbound
 {
     [KSPAddon(KSPAddon.Startup.AllGameScenes, false)]
     public sealed class FarboundWindow : MonoBehaviour
     {
-        private enum Page { Overview, Workshop, Explore, Flight, Drives, Colonies, Shipyard, Industry, Friends, Audio }
+        private enum Page { Overview, Workshop, Explore, Flight, Drives, Colonies, Shipyard, Industry, Friends, Studio }
         private static readonly string[] Titles =
-        { "Home", "Design", "Explore", "Flight", "Drives", "Colonies", "Shipyard", "Industry", "Friends", "Audio" };
+        { "Home", "Design", "Explore", "Flight", "Drives", "Colonies", "Shipyard", "Industry", "Friends", "Studio" };
         private const string LockName = "Farbound.Console";
         private static FarboundWindow current;
         private ApplicationLauncherButton button;
@@ -23,7 +23,8 @@ namespace Farbound
         private ControlTypes locked;
         private Rect area;
         private Vector2 scroll;
-        private int controlId;
+        private int controlId, driveView;
+        private static readonly string[] DriveViews = { "Propulsion and routes", "Binary navigation" };
         private readonly Vector2[] pageScroll = new Vector2[Titles.Length];
 
         public static void OpenWorkshop()
@@ -109,6 +110,7 @@ namespace Farbound
 
         private void Update()
         {
+            if (FlightPanel.Planning) { editing = false; SetLock(ControlTypes.None); return; }
             if (hidden) return;
             if (Input.GetKeyDown(KeyCode.B) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
                 && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))) SetVisible(!shown);
@@ -130,7 +132,7 @@ namespace Farbound
 
         private void OnGUI()
         {
-            if (!shown || hidden || HighLogic.CurrentGame == null || HighLogic.Skin == null) return;
+            if (FlightPanel.Planning || !shown || hidden || HighLogic.CurrentGame == null || HighLogic.Skin == null) return;
             var previous = GUI.skin;
             try
             {
@@ -176,6 +178,11 @@ namespace Farbound
                 }
                 GUILayout.EndHorizontal();
             }
+            if (BinaryFlight.Current != null && BinaryFlight.Current.Active)
+            {
+                if (GUILayout.Button("Two-body gravity active     /     Open binary controls"))
+                { Select(Page.Drives); driveView = 1; scroll = Vector2.zero; }
+            }
             GUILayout.Space(6);
             scroll = GUILayout.BeginScrollView(scroll, false, true, GUILayout.ExpandHeight(true));
             GUILayout.BeginVertical(GUILayout.Width(area.width - 56));
@@ -185,12 +192,16 @@ namespace Farbound
                 case Page.Workshop: WorkshopPanel.Draw(); break;
                 case Page.Explore: ExplorationPanel.Draw(); break;
                 case Page.Flight: FlightPanel.Draw(); break;
-                case Page.Drives: DrivePanel.Draw(); break;
+                case Page.Drives:
+                    driveView = GUILayout.Toolbar(driveView, DriveViews);
+                    if (driveView == 0) DrivePanel.Draw();
+                    else BinaryPanel.Draw();
+                    break;
                 case Page.Colonies: SettlementPanel.Draw(); break;
                 case Page.Shipyard: YardPanel.Draw(); break;
                 case Page.Industry: IndustryPanel.Draw(); break;
                 case Page.Friends: MultiplayerPanel.Draw(); break;
-                case Page.Audio: AmbiencePanel.Draw(); break;
+                case Page.Studio: AmbiencePanel.Draw(); break;
             }
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
@@ -225,6 +236,9 @@ namespace Farbound
             var vessel = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready ? FlightGlobals.ActiveVessel : null;
             GUILayout.Label(vessel != null && vessel.mainBody != null
                 ? vessel.vesselName + "   /   " + vessel.mainBody.bodyName : "Mission desk", heading);
+            var sim = SettlementScenario.Current;
+            if (vessel != null && sim != null && sim.Ready && !LunaRelay.GuestMode && sim.Data.Sites.Count > 0)
+                NetworkReport(sim);
             GUILayout.Label("First flight", small);
             GUILayout.Label("Start with a short hop and a safe recovery. Open Explore for a flight lesson, a science reading and your next objective.");
             Link(Page.Explore, ExplorationPanel.Status());
@@ -232,18 +246,18 @@ namespace Farbound
             if (vessel != null) Link(Page.Flight, FlightPanel.Status());
             GUILayout.Space(6);
             GUILayout.Label("Build away from home", small);
-            GUILayout.Label("Land a crewed Hearth or put it in orbit. Commission the site and add a shipyard. Connect a second site with a Courier flight.");
+            GUILayout.Label("Commission a crewed Hearth. In Colonies, open Plan and place a pad beside HQ. File a design in the VAB, then build it at your new yard.");
             Link(Page.Colonies, SettlementPanel.Status());
             Link(Page.Shipyard, HighLogic.LoadedSceneIsEditor ? BasePanel.Status() : YardPanel.Status());
             Link(Page.Industry, IndustryPanel.Status());
             GUILayout.Space(6);
             GUILayout.Label("Beyond the home system", small);
             bool extras = FlightGlobals.Bodies != null && FlightGlobals.Bodies.Exists(b => b != null && b.bodyName == "Oriven");
-            GUILayout.Label(extras ? "Oriven and Caldris are charted. Plan both your outbound burn and your braking reserve."
+            GUILayout.Label(extras ? "Oriven and Caldris are charted. Open Drives for the Mysa and Tirin gravity simulator."
                 : "The home system is available. The optional star pack needs Kopernicus and its dependencies.");
             Link(Page.Drives, DrivePanel.Status());
             Link(Page.Friends, MultiplayerPanel.Status());
-            Link(Page.Audio, AmbiencePanel.Status());
+            Link(Page.Studio, AmbiencePanel.Status());
             var registered = FarboundExtensions.Snapshot;
             if (registered.Length > 0) GUILayout.Label("Installed extensions", small);
             foreach (var item in registered)
@@ -264,6 +278,33 @@ namespace Farbound
                     scroll = Vector2.zero;
                 }
             }
+        }
+
+        private void NetworkReport(SettlementScenario game)
+        {
+            int online = 0, staff = 0, paused = 0, moving = 0;
+            double kits = 0;
+            foreach (var s in game.Data.Sites)
+            {
+                if (!s.Online) continue;
+                online++; staff += s.Workers; kits += s.Stock(Freight.Kits);
+                if (s.Mining != null && s.Mining.Stage == RunStage.Service && !s.Mining.Enabled) paused++;
+            }
+            foreach (var route in game.Data.Routes)
+            {
+                if (route.InTransit) moving++;
+                else if (!route.Enabled) paused++;
+            }
+            GUILayout.Label("SETTLEMENTS    /    SHIFT " + game.Data.Days.ToString("N0"), small);
+            GUILayout.BeginHorizontal(card);
+            GUILayout.BeginVertical();
+            GUILayout.Label(online + " / " + game.Data.Sites.Count + " online     " + staff +
+                " working     " + kits.ToString("N1") + " kits");
+            GUILayout.Label(moving + " loads in flight    /    " + paused + " services paused");
+            GUILayout.EndVertical();
+            if (GUILayout.Button("Manage  >", GUILayout.Width(102), GUILayout.Height(43))) Select(Page.Colonies);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6);
         }
 
         private void Link(Page page, string detail)

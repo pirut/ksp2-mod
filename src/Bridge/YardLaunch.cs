@@ -10,10 +10,10 @@ namespace Farbound
     // replace ShipConstruction.ShipConfig or operate on the active vessel's parts.
     internal static class YardLaunch
     {
-        internal static bool Build(Blueprint design, Vessel host, int heading)
+        internal static bool Build(Blueprint design, Vessel host, int heading, Settlement pad)
         {
             if (host == null || host != FlightGlobals.ActiveVessel || !host.loaded || host.packed ||
-                host.isEVA || !host.IsControllable || host.mainBody == null || LunaRelay.GuestMode || TimeWarp.CurrentRateIndex != 0)
+                host.isEVA || !host.IsControllable || host.mainBody == null || LunaRelay.GuestMode || !LunaRelay.CanControl(host) || TimeWarp.CurrentRateIndex != 0)
                 throw new InvalidOperationException("Return to a stationary yard at normal time.");
             if (!host.Landed && !SettlementScenario.StableOrbit(host))
                 throw new InvalidOperationException("Land or stabilize the construction orbit.");
@@ -41,7 +41,16 @@ namespace Farbound
                 {
                     if (body.pqsController == null || host.srfSpeed > 0.5)
                         throw new InvalidOperationException("Stop on a solid surface.");
-                    YardMath.Offset(host.latitude, host.longitude, heading, clearance + 45, body.Radius, out lat, out lon);
+                    if (pad != null)
+                    {
+                        if (!pad.Online || pad.Orbital || pad.Plan.Port < 0 || pad.Body != body.bodyName ||
+                            !SettlementScenario.Current.InRange(pad, host))
+                            throw new InvalidOperationException("The launch control is no longer available.");
+                        if (clearance + 80 > SitePlan.Apron)
+                            throw new InvalidOperationException("Use a free direction for a ship this large.");
+                        YardMath.Offset(pad.Latitude, pad.Longitude, pad.Plan.Heading, SitePlan.Apron, body.Radius, out lat, out lon);
+                    }
+                    else YardMath.Offset(host.latitude, host.longitude, heading, clearance + 45, body.Radius, out lat, out lon);
                     alt = Terrain(body, lat, lon, size);
                     point = body.GetWorldSurfacePosition(lat, lon, alt);
                     orbit.UpdateFromStateVectors(Swizzle(point - body.position), Swizzle(body.getRFrmVel(point)), body, now);

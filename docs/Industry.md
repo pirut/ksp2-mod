@@ -39,13 +39,14 @@ Rates below are units per game second at full output. Positive electrical values
 | Bloom monopropellant | 0.1 Ore | 0.2 monopropellant | −12 | 30 |
 | Quartz pellet press | 0.002 helium-3 and 1 liquid hydrogen | 0.06 fusion pellets | −46 | 105 |
 | Quartz metallic hydrogen | 0.001 helium-3 and 2 liquid hydrogen | 0.12 metallic hydrogen | −95 | 225 |
+| Quartz plasma cell press | 0.03 pellets and 0.01 Ore | 0.05 plasma cells | −66 | 138 |
 | Prism fission | 1 cartridge per 21,600 seconds | Electricity | +52 | 72 |
 | Coda helium fusion | 0.0002 helium-3 | Electricity | +220 | 275 |
 | Coda pellet fusion | 0.001 fusion pellet | Electricity | +285 | 380 |
 
 Ground collection reaches its nominal rate at 5% local Ore abundance. Rich ground can double collection and its associated power and heat. Atmospheric scoops require at least 1 kPa away from the home world and reach nominal rates at 50 kPa. These are gameplay abstractions. No separate geological survey is required.
 
-The Duplex holds 3,600 litres of methane and 1,008 units of oxidizer. Empty both before a refinery run. The Climb, Wisp and [Rook](Propulsion.md) use stock flight physics. Only the pellet drives support Farbound's time-warp pilot. Helium-3 and metallic hydrogen stores start empty in the editor. Use the Sieve and Quartz chain to unlock the Wisp's fuel supply.
+The Duplex holds 3,600 litres of methane and 1,008 units of oxidizer. Empty both before a refinery run. The Climb, Wisp and [Rook](Propulsion.md) use stock flight physics. The pellet drives support sustained acceleration under warp. The Cadence drive accepts whole cells in separate pulses. The press can leave a fractional unit in a tank until the next batch. Helium-3 and metallic hydrogen stores start empty in the editor. Use the Sieve and Quartz chain to unlock the Wisp's fuel supply.
 
 ## Heat and background operation
 
@@ -53,7 +54,7 @@ The Industry planner estimates full process demand in sunlit vacuum. Every machi
 
 The industrial heat budget is separate from KSP part temperature. Switch on the panels' stock radiator function to assist with engine and craft heat. Industrial cooling remains passive. The planner excludes other mods' power demands, stock engines and solar generation.
 
-In single-player flight, Farbound advances both loaded and unloaded vessels. On a Luna server, each client limits processing to its active, controllable vessel. Take control through Luna before changing a process. Clock catch-up occurs when control returns. Multiplayer ownership and lock handoffs still need a live two-client test. Each machine stores its last universal time and residual heat. Returning to flight catches up elapsed time with up to 64 slices per update. Large jumps use the current environmental sample and can underestimate long chains with tiny intermediate tanks. Unloaded craft get no shade bonus. External generators and stock background processes are outside this calculation. Direct industrial transfers share unlocked stores on the same vessel regardless of crossfeed or staging priority. No material moves between separate nearby craft.
+In single-player flight, Farbound advances both loaded and unloaded vessels. On a Luna server, each client limits processing to its active, controllable vessel. Take control through Luna before changing a process. Clock catch-up occurs when control returns. Multiplayer ownership and lock handoffs still need a live two-client test. Each machine stores its last universal time and residual heat. Returning to flight catches up elapsed time with up to 64 slices per update. Large jumps use the current environmental sample and can underestimate long chains with tiny intermediate tanks. Unloaded craft get no shade bonus. External generators and stock background processes are outside this calculation. Industrial transfers use the same explicit priority offsets on loaded and packed tanks. Higher offsets drain first and lower offsets fill first. Ties share the change proportionally. The industrial bus connects all unlocked stores on a vessel, independent of fuel line and staging topology. No material moves between separate nearby craft.
 
 ## Verification
 

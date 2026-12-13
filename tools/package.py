@@ -47,7 +47,7 @@ def archive(worlds):
             raise SystemExit("Archive integrity failure.")
         if [n for n in paths if n.lower().endswith('.dll')] != [PLUGIN] or z.read(PLUGIN)[:2] != b'MZ':
             raise SystemExit("Plugin missing or unexpected library in archive.")
-        if len([n for n in paths if n.endswith('.png')]) != (33 if worlds else 0):
+        if len([n for n in paths if n.endswith('.png')]) != (50 if worlds else 0):
             raise SystemExit("Unexpected terrain map count.")
         if any('/Systems/' in n for n in paths) != worlds:
             raise SystemExit("Incorrect planetary setup.")

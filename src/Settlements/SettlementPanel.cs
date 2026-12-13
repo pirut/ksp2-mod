@@ -5,7 +5,7 @@ namespace Farbound
 {
     public static class SettlementPanel
     {
-        private static readonly string[] Pages = { "Operations", "Facilities", "Transfer", "Routes" };
+        private static readonly string[] Pages = { "Operations", "Facilities", "Transfer", "Routes", "Plan" };
         private static readonly string[] Modes = { "Balanced", "Kits", "Fuel", "Store ore" };
         private static readonly string[] Sizes = { "10", "100", "1,000", "Max" };
         private static readonly double[] Amounts = { 10, 100, 1000, 1000000 };
@@ -119,6 +119,7 @@ namespace Farbound
                 if (here && !v.packed) Transfer(game, siteNow, v);
                 else Contact(siteNow);
             }
+            else if (tab == 4) PlanPanel.Draw(siteNow);
             else Routes(game, siteNow, v, here && !v.packed);
         }
 
@@ -146,7 +147,7 @@ namespace Farbound
             else if (s.Recruits > 0 && (s.Beds <= s.Residents || (s.Garden <= s.Residents && s.Meals < 8 * (s.Residents + 1))))
                 GUILayout.Label("Build " + (s.Beds <= s.Residents ? "a habitat" : "a greenhouse") + " to admit waiting residents.");
             else GUILayout.Label("First off-world orbits, landings and new types of settlement draw recruits. Each new worker increases output.");
-            GUILayout.Label(s.HasYard ? "Shipyard online. Bring a vessel into range to build." : "Build a shipyard with 30 kits for local construction.");
+            GUILayout.Label(s.HasYard ? "Shipyard online. Bring a vessel into range to build." : "Open Plan to place a dock or pad for 30 kits. Facilities also offers a basic shipyard.");
         }
 
         private static void Facilities(Settlement site)
@@ -191,9 +192,12 @@ namespace Farbound
             GUILayout.EndHorizontal();
             if (PartResourceLibrary.Instance.GetDefinition("FarboundHydrogen") != null)
                 Exchange(game, s, v, Freight.Propellant, "FarboundHydrogen", 100, "Load liquid hydrogen");
-            if (s.Level(Facility.Foundry) == 0) GUILayout.Label("Add a foundry to refine fusion pellets.");
+            if (s.Level(Facility.Foundry) == 0 && s.Plan.Count(Block.Refinery) == 0) GUILayout.Label("Add a foundry to refine fusion pellets.");
             else if (PartResourceLibrary.Instance.GetDefinition("FarboundPellets") != null)
                 Exchange(game, s, v, Freight.Propellant, "FarboundPellets", 2, "Load fusion pellets");
+            if ((s.Level(Facility.Foundry) > 0 || s.Plan.Count(Block.Refinery) > 0) &&
+                PartResourceLibrary.Instance.GetDefinition("FarboundPulseCell") != null)
+                Exchange(game, s, v, Freight.Propellant, "FarboundPulseCell", 5, "Load pulse cells");
         }
 
         private static void Exchange(SettlementScenario game, Settlement site, Vessel v, Freight kind,
@@ -209,6 +213,9 @@ namespace Farbound
         private static void Routes(SettlementScenario game, Settlement site, Vessel v, bool here)
         {
             var data = game.Data;
+            MiningPanel.Draw(game, site, v, here);
+            GUILayout.Space(7);
+            GUILayout.Label("COURIER SERVICE");
             GUILayout.Label("Prove a route by flying a sealed tonne to a second site. The return trip takes just as long. Dispatches use fuel and stock.");
             bool hasPod = false;
             if (!here) Contact(site);

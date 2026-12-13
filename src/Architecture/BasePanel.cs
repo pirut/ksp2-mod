@@ -4,6 +4,20 @@ using UnityEngine;
 
 namespace Farbound
 {
+    [KSPAddon(KSPAddon.Startup.MainMenu, false)]
+    public sealed class SectionCatalog : MonoBehaviour
+    {
+        private void Start()
+        {
+            BaseLayout.ClearSections();
+            BasePanel.Invalidate();
+            if (GameDatabase.Instance == null) return;
+            foreach (ConfigNode definition in GameDatabase.Instance.GetConfigNodes("FARBOUND_SECTION"))
+                if (!BaseLayout.Define(definition.GetValue("part"), definition.GetValue("service")))
+                    Debug.LogWarning("[Farbound] Ignored invalid, reserved or conflicting section mapping.");
+        }
+    }
+
     public sealed class FarboundBay : PartModule
     {
         [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "Station duty")]

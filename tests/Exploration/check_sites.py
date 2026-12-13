@@ -9,7 +9,7 @@ from check import LANDMARKS, pixels
 
 catalog = (ROOT / "src/Exploration/FieldSite.cs").read_text()
 locations = re.findall(r'new FieldSite\("(\w+)", "[^"]+", "(\w+)", ([-.\d]+), ([-.\d]+), 0,', catalog)
-if len(locations) != 6 or {body: biome for body, biome, _, _ in locations} != LANDMARKS:
+if len(locations) != 10 or {body: biome for body, biome, _, _ in locations} != LANDMARKS:
     raise SystemExit("Waypoint definitions do not match the geological catalog.")
 for body, biome, lat, lon in locations:
     data = pixels(ROOT / f"GameData/Farbound/Systems/PluginData/{body}_Biomes.png", 3)

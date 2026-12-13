@@ -115,6 +115,7 @@ internal static partial class Program
         WingChecks();
         PayloadChecks();
         TripChecks();
-        Console.WriteLine("Workshop passed. 243 wing geometries, hulls, payloads and trip estimates ({0} checks).", checks);
+        EditorChecks();
+        Console.WriteLine("Workshop passed. Wings, control surfaces, assembly choices, stage environments, payloads and trips ({0} checks).", checks);
     }
 }

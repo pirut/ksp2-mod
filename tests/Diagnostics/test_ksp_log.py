@@ -13,7 +13,7 @@ import ksp_log as log
 
 
 def run_log(*, worlds=False, kerbalism=False, scenes=True):
-    lines = ["begin 1 1.12.5 0.1.0.0", "mod ModuleManager 4.2.3.0",
+    lines = ["begin 1 1.12.5 0.2.0.0", "mod ModuleManager 4.2.3.0",
              "mod Kopernicus " + ("1.12.5.0" if worlds else "absent"),
              "mod Kerbalism " + ("3.0.0.0" if kerbalism else "absent"),
              "mod EVEManager absent", "mod LmpClient absent"]
@@ -61,7 +61,7 @@ class SmokeLogTests(unittest.TestCase):
         lines = run_log(worlds=True)
         report = log.inspect(lines, systems=True)
         self.assertEqual(report["status"], "evidence-complete")
-        self.assertEqual(report["observations"]["body"], 11)
+        self.assertEqual(report["observations"]["body"], len(log.WORLDS) + 2)
         self.assertEqual(log.inspect([line for line in lines if "body Kest" not in line])["status"], "incomplete")
         self.assertEqual(log.inspect([line.replace("Ravel ok", "Ravel biomes") for line in lines])["status"], "failure")
 
@@ -89,7 +89,7 @@ class SmokeLogTests(unittest.TestCase):
 
     def test_no_markers_or_merged_sessions(self):
         for lines in ([], ["Loading assembly Farbound.dll"], run_log() + run_log(),
-                      run_log() + ["[FarboundSmoke] begin 1 1.12.5 0.1.0.0"]):
+                      run_log() + ["[FarboundSmoke] begin 1 1.12.5 0.2.0.0"]):
             self.assertEqual(log.inspect(lines)["status"], "incomplete")
 
     def test_duplicate_suspicious_or_unknown_records(self):

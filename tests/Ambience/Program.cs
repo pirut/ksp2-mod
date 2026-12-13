@@ -1,7 +1,7 @@
 using System;
 using Farbound;
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
 
@@ -241,6 +241,9 @@ internal static class Program
 
     private static void Main()
     {
+        DeviceTests();
+        CameraTests();
+        TrailTests();
         Assembly();
         Engines();
         PlanetLight();

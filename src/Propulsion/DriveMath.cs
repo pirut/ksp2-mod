@@ -148,6 +148,11 @@ namespace Farbound
             DriveVector gravity = s.Position * (-mu / (r * r * r));
             if (acceleration == 0) return new RailState(s.Velocity, gravity);
 
+            return new RailState(s.Velocity, gravity + Axis(s, heading, inertial) * acceleration);
+        }
+
+        internal static DriveVector Axis(RailState s, DriveHeading heading, DriveVector inertial)
+        {
             DriveVector axis;
             switch (heading)
             {
@@ -159,10 +164,10 @@ namespace Farbound
                 case DriveHeading.AntiNormal: axis = s.Position.Cross(s.Velocity).Unit * -1; break;
                 default: axis = inertial.Unit; break;
             }
-            return new RailState(s.Velocity, gravity + axis * acceleration);
+            return axis;
         }
 
-        private static bool Safe(RailState s, double floor, double soi)
+        internal static bool Safe(RailState s, double floor, double soi)
         {
             double radius = s.Position.Magnitude;
             double speed = s.Velocity.Magnitude;
@@ -188,6 +193,18 @@ namespace Farbound
                 return "Near zero orbital speed. Reduce warp or use a shorter burn.";
 
             RailState s = initial;
+            string issue = Integrate(ref s, drive, mu, floor, soi, heading, inertial, elapsed, cutoff);
+            if (issue != null) return issue;
+            step = new DriveStep { State = s, DeltaV = deltaV, Fuel = fuel };
+            return null;
+        }
+
+        internal static string Coast(ref RailState s, double mu, double floor, double soi, double elapsed) =>
+            Integrate(ref s, default(DriveProfile), mu, floor, soi, DriveHeading.Prograde, default(DriveVector), elapsed, 0);
+
+        private static string Integrate(ref RailState s, DriveProfile drive, double mu, double floor, double soi,
+                                       DriveHeading heading, DriveVector inertial, double elapsed, double cutoff)
+        {
             double time = 0;
             for (int i = 0; time < elapsed; i++)
             {
@@ -216,7 +233,6 @@ namespace Farbound
                 s = after;
                 time = t1;
             }
-            step = new DriveStep { State = s, DeltaV = deltaV, Fuel = fuel };
             return null;
         }
     }

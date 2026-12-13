@@ -1,4 +1,4 @@
-FARBOUND   /   WINDOWS PREVIEW   /   KSP 1.12.5
+FARBOUND   /   0.2.0 WINDOWS PREVIEW   /   KSP 1.12.5
 
 This is a development build. It passed offline checks. It has not been
 flight-tested in KSP. Use a separate game copy and a fresh Sandbox save.
@@ -13,7 +13,9 @@ The mod is compiled. You do not need the .NET SDK, Python or a C compiler.
    CKAN is available at https://github.com/KSP-CKAN/CKAN/releases
 
 3. Extract this ZIP. Open GameData and copy the Farbound folder into
-   your test copy's GameData. Keep Squad in place.
+   your test copy's GameData. Keep Squad in place. If testing an update,
+   first move any prior Farbound folder completely outside GameData.
+   Never combine versions or switch a planet pack in an existing save.
 
    Correct path    GameData\Farbound\Plugins\Farbound.dll
    Wrong path      GameData\GameData\Farbound\Plugins\Farbound.dll
@@ -29,6 +31,15 @@ The mod is compiled. You do not need the .NET SDK, Python or a C compiler.
    Oriven and Caldris. If either is absent, fix the dependency setup
    before using the new worlds. Leave cloud layers and multiplayer off
    until your first single-player check passes.
+
+7. Try Drives > Binary navigation > Flyby in either build. The chart is
+   a simulator. Live gravity changes require the full pack and explicit
+   activation in the target system. Leave them off for your first flight.
+
+8. Launch a crewed cabin with a Farbound Hearth and land off the pad.
+   In Colonies select Establish site, then Plan. Place a Pad beside HQ.
+   Click Build changes. The marked pad uses 30 of your 40 starting kits.
+   See docs/Settlements.md and docs/Shipyard.md for a local launch.
 
 The README and docs folder contain the flight manual. Open .md files
 in a text editor or visit https://github.com/pirut/ksp2-mod

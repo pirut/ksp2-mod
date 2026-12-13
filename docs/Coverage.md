@@ -21,18 +21,18 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | --- | --- | --- | --- |
 | BUILD-01 | Partial | [Design], [Instruments], [Fusion] | In Sandbox, search for Farbound parts alongside existing pods, wheels and cargo. The expansion adds a focused catalog. |
 | BUILD-02 | Stock | Host | Open the console in the VAB and spaceplane hangar. They remain separate construction spaces. |
-| BUILD-03 | Partial | [Design], [Bench] | Pin two assemblies, save a named set, reopen the editor and add its cards. Place one copy. Cards preserve snapshots while KSP edits one active craft. |
-| BUILD-04 | Partial | [Design] | Re-root a stock assembly, attach a pinned copy and check symmetry and staging. The active craft is the launch selection. |
+| BUILD-03 | Partial | [Design], [Bench], [Cards] | File a set of assemblies, change the active craft, position the cards and prepare a launch. Recovery copies, diagrams and part counts can be checked before loading. KSP edits one physical assembly at a time. |
+| BUILD-04 | Partial | [Cards], [Design] | Hand off to the stock re-root tool, choose another launch card and check symmetry and staging when it loads. The stock editor owns attachment and launch. |
 | BUILD-05 | Code | [Draft], [Design] | Cycle the six orthographic views, select a part, focus on it, zoom and fit the whole craft. Dimensions are estimates. |
 | BUILD-06 | Stock | Host | Use the editor search and part category filters. Existing sorting rules apply. |
-| BUILD-07 | Partial | [Spar], [Design] | Mirror two Spar wings, vary span and chord, then reload. Test lift and collision shape. Fit separate control surfaces. |
-| BUILD-08 | Partial | [Paint], [Design] | Tint a part, its symmetry set, a type or the craft. Reload and restore. Shader compatibility varies. KSP handles flags. |
+| BUILD-07 | Code | [Spar], [Controls], [Design] | Mirror a Spar wing and use adjustable elevons and stabilators. Change shape, deploy the surfaces, reload and verify lift, collision and movement. |
+| BUILD-08 | Partial | [Paint], [Identity], [Design] | Choose an agency name, a two-color scheme and a mission flag. Restore the original after reload. Shader support varies by part. |
 | BUILD-09 | Stock | Host | Test a cluster using available attachment points and adapters. No general engine mounting rewrite. |
 | BUILD-10 | Code | [Trip], [Drive] | Set a parking orbit, plan a multi-stop route, toggle the return and compare the budget to the craft. Check phase estimates against the flight map. Stellar crossings have a separate planner. |
-| BUILD-11 | Partial | [Design], [Guidance] | Compare sea-level and vacuum stage estimates. Check an active engine's burn time in flight. Arbitrary editor altitudes and complete per-stage timing are absent. |
+| BUILD-11 | Code | [Stages], [Guidance] | Compare stage estimates in vacuum, sea-level air and a custom atmosphere. Change altitude and throttle, then verify active engine endurance and limiting propellant in flight. |
 | BUILD-12 | Stock | Host | Use the available pads and runways. The home complex does not gain a dedicated boat dock or the announced layout. |
-| BUILD-13 | Partial | [Connections], [Draft] | Enable assembly feedback in Audio. Attach a tank and a fin, compare stack and surface cues, then mark the root in Views. Connector previews stay with KSP. |
-| BUILD-14 | Partial | [Design] | Modify a Spar draft and watch mass, lift and balance estimates. There is no general compatibility recommender. |
+| BUILD-13 | Code | [Connections], [Draft], [Nodes] | Enable assembly feedback in Studio. Compare stack and surface cues. Inspect free and occupied nodes and choose a compatible part to place. |
+| BUILD-14 | Partial | [Nodes], [Draft], [Design] | Check wet and dry balance, thrust alignment and suggested attachments for an open node. Verify the match in the editor. Advice is limited to selected checks. |
 
 ## Flying and learning
 
@@ -42,11 +42,11 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | FLY-02 | Partial | [HUD], [Flight] | Pin telemetry, dock the readout at either edge and hide it with F2. The stock navigation display remains underneath. |
 | FLY-03 | Code | [HUD] | Enable map guides. Check the atmospheric boundary and the predicted sphere crossing against the actual transition. |
 | FLY-04 | Partial | [Guidance], [HUD] | Compare the powered segment and cutoff to a manually flown vacuum burn. Prediction is restricted to the current patch and a fixed thrust vector. |
-| FLY-05 | Partial | [Pilot] | Arm a short burn and enter standard warp. Compare the orbit and pellet debit, then interrupt it. Only active, packed Kite and Tern vessels qualify. |
-| FLY-06 | Gap | Host | Stock pause and blocked-action rules remain. Farbound has no paused vessel command queue. |
+| FLY-05 | Partial | [Pilot], [Pulse] | Arm a short burn, enter standard warp and interrupt it. Test continuous and pulsed operation. The pilot is limited to active packed vessels with supported engines. |
+| FLY-06 | Code | [Tactical], [Batch] | Pause through Flight → Systems in single player, queue resource and action group changes and compare discard with apply. Verify resuming outside the panel discards the draft. |
 | FLY-07 | Code | [Flight], [HUD], [Audio] | Start, skip and restart the countdown. Check optional chimes and supported SAS modes. The pilot controls staging. |
-| FLY-08 | Stock | Host | Try the stock camera modes on a docking approach. No separate filmmaking camera or dolly controls are added. |
-| FLY-09 | Partial | [Flight] | Find a buried tank by title, identify its part number, inspect resource locks and open the stock action window at normal time. |
+| FLY-08 | Code | [Director], [Shots] | Switch to chase view, mark a path, play it back and request local stills. Verify camera restoration after a vessel change. |
+| FLY-09 | Code | [Flight], [Tactical], [Tanks] | Find a buried tank, inspect its locks, view grouped resources and open its stock action window. Plan a balanced transfer while paused. |
 | FLY-10 | Stock | Host | Compare a shielded and exposed re-entry. KSP supplies thermal physics and destruction. Farbound displays the hottest part. |
 | FLY-11 | Stock | Host | Use stock struts and joint settings for a tall launcher. No global joint stiffness changes. |
 | FLY-12 | Stock | Host | Splash down and test buoyancy. Surface science can run on water, but launch infrastructure is unchanged. |
@@ -54,10 +54,10 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | FLY-14 | Stock | Host | Review an unsuccessful flight and use the host debug menu in a throwaway save. |
 | FLY-15 | Stock | Host | Enter the internal view of a supported crewed cockpit. |
 | FLY-16 | Stock | Host | Scenery collision and building damage remain governed by stock objects and game settings. |
-| LEARN-01 | Partial | [Explore], [Log] | Browse the nine lessons. Take the tracked pod above 1 km and return with it. Instruction uses text and live readings. |
+| LEARN-01 | Partial | [Explore], [Classroom], [Simulator] | Watch the orbital lesson. Practise a descent, docking approach and banked flight. Farbound uses its own models and instructions. |
 | LEARN-02 | Partial | [Simulator] | Start a Minmus descent in Flight school, take control and retry. Practice runs in an isolated model. Check whether the stock pause overlay allows in-flight interaction. The Space Center also hosts the trainer. |
-| LEARN-03 | Partial | [Explore], [Campaign] | Track a crew pod and chute through launch and landing. The lesson supplies assembly instructions without a prebuilt starter vehicle. |
-| LEARN-04 | Partial | [Explore], [Guidance] | Enable contextual advice, pass through ascent and orbital flight, then inspect descent guidance. There is no full aircraft or docking course. |
+| LEARN-03 | Partial | [Explore], [Starter] | Follow the one-part-at-a-time starter vehicle guide in the VAB. Verify attachments and staging, then fly and recover the pod. Assembly uses KSP placement. |
+| LEARN-04 | Code | [Classroom], [Simulator], [Explore] | Fly both approach courses, provoke a stall and practise a precision descent. Check feedback after errors and success. |
 | LEARN-05 | Partial | [Explore], [Flight] | Compare feedback for inadequate braking thrust and missing survey power. Stock revert and recovery dialogs are unchanged. |
 | LEARN-06 | Partial | [HUD], [Explore] | Read the countdown without sound and open objectives in the editor. The rest of KSP's fonts, tags and maneuver controls are unchanged. |
 
@@ -65,19 +65,19 @@ The **Source** column opens the relevant C# file or part configuration in this r
 
 | ID | State | Source | Behavior to check or remaining limit |
 | --- | --- | --- | --- |
-| SCI-01 | Partial | [Campaign], [Settlement] | Save a survey, establish a site and reload both. Progress layers onto the selected stock game mode. |
+| SCI-01 | Partial | [Research], [Campaign], [Settlement] | Unlock research, establish a site and reload both. Campaign and industry share progression through grants and recruits, layered on the selected KSP mode. |
 | SCI-02 | Code | [Campaign], [Log] | Debrief a completed mission in Science or Career and verify one award. Repeat in Sandbox and confirm progress without research credit. |
-| SCI-03 | Stock | Host | Spend science in R&D and preview later nodes. The original tech tree remains in place. |
-| SCI-04 | Code | [Log], [Explore] | Review 11 primary, 30 side and four additional distant goals. Two research goals require science rewards. Distant goals require another star. |
-| SCI-05 | Partial | [Explore], [Campaign] | Check a partially met goal, complete it and find it after reload. Missions use the Farbound log and their own completion criteria. |
+| SCI-03 | Code | [Research], [ResearchUI] | Inspect two branches across four tiers. Earn points, unlock a field project and verify effects on a fresh survey. Stock part progression remains available. |
+| SCI-04 | Code | [Log], [Explore], [Research] | Review 11 primary, 30 side, four distant and eight operations goals. Confirm each reward applies once. Distant goals require the full pack. |
+| SCI-05 | Code | [CampaignHUD], [Explore] | Pin a partly complete objective and move the strip in flight. Complete the mission, then reload and inspect its archived state. |
 | SCI-06 | Code | [Instruments] | Find nine original instruments and test their situation limits on land, water, in flight and in space. Kerbalism disables the instrument patch. |
 | SCI-07 | Code | [Explore], [Campaign] | Enable field prompts, collect a survey without a link and inspect the carrier inventory. Check that an archived subject stops prompting. |
 | SCI-08 | Code | [Log], [Campaign] | Reconnect to upload a survey. Transfer a core while docked, return the correct carrier home and verify a single award. |
 | SCI-09 | Partial | [Explore], [Log] | Run an available EVA experiment and compare two biome surveys. EVA animation remains stock. |
 | SCI-10 | Code | [Atlas], [Explore], [Log] | Visit the practice site on Kerbin. Map a second world from orbit, follow the bearing and archive one field investigation. Compare the reward for a distant survey. |
 | SCI-11 | Code | [Log], [Campaign] | Complete missions out of order in a Science save. Revisit a completed subject and verify it grants no extra bonus. Career retains funds. |
-| SCI-12 | Partial | [Atlas], [Geology], [Log] | Check seven home-system field sites and add six more with Kopernicus. Additional worlds also unlock four distant goals. Future expansions are open-ended. |
-| SCI-13 | Partial | [Instruments] | Run the Ruler instrument in high space. Stock asteroid discovery remains separate. |
+| SCI-12 | Code | [Atlas], [Geology], [Log] | Check seven home-system field sites and ten more with Kopernicus. Visit a new distant site and compare its surface report with the orbital survey. |
+| SCI-13 | Partial | [Instruments], [ResearchUI], [CampaignHUD] | Track a discovered asteroid with two telescope observations. Object discovery itself belongs to KSP. |
 
 ## Settlements and shipyards
 
@@ -85,29 +85,29 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | --- | --- | --- | --- |
 | COL-01 | Code | [Sites], [Hearth], [Yard] | Land a crewed Hearth on a moon, commission it, collect ore and build a shipyard. |
 | COL-02 | Code | [Settlement], [Economy] | Found an orbital site above the atmosphere. Check incoming freight after switching away. Leaving its original orbiting body suspends work. |
-| COL-03 | Partial | [Hearth], [Sites] | Deliver 50 kits in a Hearth. Check that 40 remain after founding. The anchor has a fixed form without inflation. |
-| COL-04 | Partial | [Architecture], [Sections] | Fit a Spine, assign duties to a Service Drum, then expand by docking. Assembly uses the VAB and SPH. No in-place building editor after launch. |
+| COL-03 | Partial | [Hearth], [District] | Bring a crew and 50 kits. Commission the site, check the shelter expands and 40 kits remain. The shelter is visual and the payload part stays fixed. |
+| COL-04 | Partial | [Plan], [District], [Architecture] | Place connected pads, generators and habitats in flight. Move them without repurchasing and verify save persistence. The 9 × 7 editor uses separate controls and its structures have no colliders. |
 | COL-05 | Partial | [Base], [Architecture], [Settlement] | Move a tall tower's support plates and compare tipping margins. Undock a branch and check service loss. Only physical parts experience stock joint loads and collisions. |
 | COL-06 | Code | [Sections], [Base], [Settlement] | Power Quarters, a Greenhouse and a Foundry with one Beacon. Add an Assembly Hub and check that a second Beacon restores yard service. |
-| COL-07 | Partial | [Economy], [Settlement] | Make a first off-world landing. Check available recruits and their need for spare meals and beds. Residents are simulated workers. There is no nursery. |
+| COL-07 | Code | [Economy], [Plan], [CampaignHUD] | Build a nursery. Unlock a new project, check for an additional recruit and fill a spare bed during the next shift. Residents remain simulated. |
 | COL-08 | Code | [Economy], [Sites] | Let a surface site mine and process ore through multiple shifts. Refuel a nearby vessel and check the inventory debit. Orbital sites require imports. |
-| COL-09 | Partial | [Yard], [Release], [Kits] | File a rover, fabricate kits and release on clear ground. Test a blocked direction and confirm no loss. Deployment uses a nearby site without constructing a permanent pad. |
+| COL-09 | Code | [Plan], [Yard], [Release] | Place launch control east of HQ, fabricate a rover and choose the marked site 165 m away. Verify failure on steep or occupied terrain and retry on level ground. |
 | COL-10 | Partial | [Yard], [Release], [Kits] | Bank kits over several deliveries and release a probe ahead of an orbital yard. Reload its orbit. Ships are capped at 1,200 parts and an 800 m diagonal. No animated drydock. |
 | COL-11 | Partial | [Arc] | Deploy the centrifuge in clear orbit. Confirm rotation and loss of room capacity when power is interrupted. The rotating ring is visual. Only the backbone collides. |
-| COL-12 | Partial | [Sections] | Attach a Mooring, Pier and Harvester. The catalog lacks colony roads, runways, orbital clamps, deep scanners, wind turbines and geothermal plants. |
-| COL-13 | Partial | [Base], [Economy] | Test the limit of three levels per regular facility and a single yard. Extra physical parts can still be attached, subject to KSP's limits. |
+| COL-12 | Partial | [District], [Plan], [Sections] | Join blocks by road, install a deep scanner, and compare atmospheric and geothermal power. There is no dedicated runway or physical orbital launch clamp. |
+| COL-13 | Partial | [Base], [Plan], [Economy] | Compare physical sections with the 63-tile plan including HQ. Districts extend the three-level limit of the original services, within finite space and power. |
 
 ## Resources and transport
 
 | ID | State | Source | Behavior to check or remaining limit |
 | --- | --- | --- | --- |
 | RES-01 | Code | [Economy], [Production], [Ore] | Compare drill yield at two different Ore abundances. With Kopernicus, look for richer ground on Spindle. |
-| RES-02 | Partial | [Production], [Materials], [Industry] | Convert Ore into liquid hydrogen, then combine it with helium-3 in Quartz. Inspect inputs and output. The 13 recipes use their own mix of materials. |
+| RES-02 | Partial | [Production], [Materials], [Industry] | Use Ore for hydrogen, add helium-3 in Quartz and use the resulting pellets to press plasma cells. The 14 recipes use their own mix of materials. |
 | RES-03 | Partial | [Industry], [Economy], [Yard] | Press a construction kit, transfer to a Hearth and spend it at a yard. The stock Career economy continues to apply. |
-| RES-04 | Partial | [Sites], [Settlement] | Fly or drive a loaded Courier between two sites, unload it and enable regular deliveries. Arbitrary out-and-back mining trips cannot be recorded. |
+| RES-04 | Code | [Mine], [Rig], [Economy] | Start with a separate drill and empty Ore tanks, mark a seam 2.5 km away, mine 100 units and return. Unload in two passes. Verify the circuit repeats for five fuel per load. |
 | RES-05 | Code | [Economy], [Sites] | Prove two directed routes through an orbital depot and watch both deliveries. Each direction and commodity needs a separate demonstration. |
 | RES-06 | Code | [Economy], [Settlement] | Time the first delivery and compare the scheduled leg in six-hour shifts. Fill the destination, pause the route and reload. No launch windows or visible repeat flights. |
-| RES-07 | Partial | [Plant], [Production], [Settlement] | Lock an input tank, switch vessels and advance time. Check catch-up on return. Unlocked tanks on a vessel share stock regardless of crossfeed and stage priorities. |
+| RES-07 | Partial | [Plant], [Production], [Economy] | Set two tank priority offsets, lock another, then switch away and advance time. Check high-priority feed and low-priority refill. The industrial bus spans a vessel regardless of crossfeed topology. |
 | RES-08 | Code | [Production], [Fuels], [Materials] | Produce methane and oxidizer, monopropellant, xenon, helium-3 and metallic hydrogen. Verify supply and storage limits for each process. |
 | RES-09 | Code | [Production], [Fuels] | Attempt to fill an Ingot at home from unused starting tanks. Import off-world helium-3, supply hydrogen, run Quartz and test a Wisp. |
 | RES-10 | Code | [Plant], [Production] | Compare xenon or hydrogen scooping on the home world and above and below 1 kPa on another world. |
@@ -119,7 +119,7 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | TECH-01 | Code | [Powertrain], [Fuels] | Compare a hydrogen Rook and a methane Climb in the editor and in vacuum. Check each engine against its matching tanks. |
 | TECH-02 | Partial | [Fusion], [Sections], [Yard] | Unlock a pellet drive, assemble a larger craft and compare wet mass against the yard budget. Available structures have fixed sizes. |
 | TECH-03 | Partial | [Fusion], [Drive], [Pilot] | Compare Kite and Tern acceleration, endurance and propellant debit. These engines approximate fusion performance through game parameters. |
-| TECH-04 | Gap | — | This catalog has no nuclear pulse drive. |
+| TECH-04 | Partial | [Pulse], [Cells] | Fly the fictional Cadence plasma drive. Set a rhythm and count complete cell pulses during standard warp. It models discrete propulsion with different technology. |
 | TECH-05 | Partial | [Fuels], [Production] | Supply the Wisp from an Ingot and compare it with the host's ion engine. There is no additional electric drive. |
 | TECH-06 | Code | [Production], [Industry] | Run Prism on cartridges. Switch Coda between helium and pellet fusion and check generation and heat. Both fusion modes share a generator. |
 | TECH-07 | Partial | [Plant], [Production] | Compare processor output in sun, shade, atmosphere and water. The industrial thermal loop is separate from stock engine heating and exhaust damage. |
@@ -135,10 +135,10 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | STAR-03 | Code | [Drive], [Pilot] | Arm a departure, enter standard warp, coast across the sphere boundary and re-arm. Check the arrival alert, then brake manually. No automatic flip. |
 | STAR-04 | Partial | [Navigation], [Drive] | Compare the lead direction against the target's current position. Recheck after a major burn. The navigator assumes straight coasting and relies on KSP for local precision. |
 | STAR-05 | Optional | [Systems], [Atlas], [RelayDish], [Ore] | Detach a lander at Nerine, inspect a new site, extract material and try a Longwave relay transmission. Probe motion and CommNet need flight testing. |
-| STAR-06 | Gap | — | There is no hot iron world or ringed high-gravity rocky planet. The new ring system belongs to a gas giant. |
-| STAR-07 | Gap | — | The optional systems contain no close binary planet pair. |
-| STAR-08 | Gap | Host | Patched conics use one gravity source at a time. No combined two-planet force model or equilibrium point. |
-| STAR-09 | Optional | [Systems], [Caldris], [Geology] | Compare the ocean, craters, thin air, giant planet and retrograde moon. All seven bodies have original geography and names. |
+| STAR-06 | Optional | [Systems], [Caldris] | Compare polar and equatorial heating on iron-rich Ferrune. Check Cairndel's rings and landing margins under high gravity. |
+| STAR-07 | Optional | [Systems], [Pair] | Inspect Mysa and Tirin, a close landable pair. KSP's map represents them as a primary and companion. |
+| STAR-08 | Partial | [Pair], [Gravity], [BinaryMath] | Simulate a Tirin flyby and inspect the equilibrium point. Opt-in dual gravity affects only the active, unpacked vessel at 1× above the altitude guard. Map and warp remain patched conics. |
+| STAR-09 | Optional | [Systems], [Caldris], [Geology] | Compare the ocean, craters, thin air, giant planet and retrograde moon. All eleven planets and moons have original geography and names. |
 | STAR-10 | Partial | [Systems], [Caldris] | Check that the original planets retain their host orbits. Orbital inclinations vary. No new axial tilt simulation. |
 
 ## Shared play
@@ -148,10 +148,10 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 | ID | State | Source | Behavior to check or remaining limit |
 | --- | --- | --- | --- |
 | MP-01 | Optional | [Friends], [Room] | Have one pilot orbit and another land a crew on the same body in a co-op round. Guest campaign progress stays separate. |
-| MP-02 | Optional | [Room], [Friends] | Start a race. Compare the first crewed landing report received by the manager against both pilots' results. No alliances, agency economies or separate space centers. |
-| MP-03 | Gap | — | The expansion does not add four agency space centers. |
+| MP-02 | Optional | [Agency], [Book], [Room] | Try a shared charter, an alliance and a race. Compare agency scores and trade credits after rejoining the same Luna session. |
+| MP-03 | Partial | [Agency], [Book] | Choose one of four headquarters locations and commission a nearby Hearth. Check an unlocked pad in the stock editor. These build on KSP launch sites without adding four copies of the space center. |
 | MP-04 | Optional | [Relay], [Friends] | Meet in the same Luna subspace. Verify the presence of both vessels. Live controls, encounters and any collision behavior depend on Luna and KSP. |
-| MP-05 | Optional | [Friends], [Settlement] | Request freight, decline once, approve once and transfer a loaded Courier through Luna. Verify the seal after handoff. A manager controls stock and unloading. |
+| MP-05 | Optional | [Agency], [Friends], [Relay] | Assign a site operator, quote a trade, decline once and deliver a loaded Courier through Luna. Check the price, ownership and seal after transfer. |
 | MP-06 | Optional | [Share], [Relay] | After a manager backup, reconnect and examine saved routes. There is no real-time merge of multiple settlement inventories. Live rounds expire on disconnect. |
 | MP-07 | Optional | [Relay], [Room] | Advance time separately and resynchronize through Luna before handoff. Farbound has no independent time reconciliation. Latency can affect scoring. |
 
@@ -159,27 +159,27 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 
 | ID | State | Source | Behavior to check or remaining limit |
 | --- | --- | --- | --- |
-| AV-01 | Optional | [Systems], [Caldris] | Descend from orbit toward a new geological site. Custom terrain applies to six additional solid worlds. Home-system surfaces remain stock. |
+| AV-01 | Optional | [Systems], [Caldris] | Descend toward a geological site. Custom surfaces cover ten additional solid worlds, while the original system keeps its terrain. |
 | AV-02 | Optional | [Clouds], [Systems] | Activate the [optional weather folder](Worlds.md). Compare the two moving layers on Nerine against its atmosphere. No general scattering overhaul. |
 | AV-03 | Partial | [Reflection], [Effects] | In exterior view, enable reflected light and compare opposite sides of a low orbit. One nearby reflector lights the craft. This leaves global lighting and terrain rendering unchanged. |
 | AV-04 | Stock | Host | Watch atmospheric entry effects and heat values during a descent. Thresholds remain under KSP control. |
-| AV-05 | Optional | [Clouds] | Observe the four two-dimensional cloud layers across three worlds with EVE Redux. No new plasma, airflow or exhaust renderer. |
+| AV-05 | Partial | [Trails], [Clouds] | Compare atmospheric wakes and engine plumes through ascent and vacuum. EVE Redux supplies optional cloud layers. No replacement for the entire rendering pipeline. |
 | AV-06 | Stock | Host | Compare existing crew appearances and run an EVA report. No new crew models, accessories or sample animations. |
 | AV-07 | Partial | [Audio], [Effects], [Score] | Enable engine rumble and captions, throttle up, stage and cut thrust. Sound is synthesized from thrust and air density. No real launch recordings are included. |
 | AV-08 | Partial | [Audio], [Effects], [Connections] | Compare stack and surface clicks, then wind and exhaust during ascent and in vacuum. Stock ambience remains audible. |
 | AV-09 | Code | [Audio], [Score] | Enable the adaptive score and compare ascent, orbit and arrival at a different body. Music is original, synthesized in real time and off by default. |
-| AV-10 | Gap | — | There is no peripheral lighting integration. |
+| AV-10 | Optional | [Devices], [LED] | On Windows x64 with a supported Logitech driver, opt in and change flight phases. Verify lighting restoration when disabled or leaving the scene. |
 
 ## Modding and performance
 
 | ID | State | Source | Behavior to check or remaining limit |
 | --- | --- | --- | --- |
 | MOD-01 | Stock | Host | Check the installed KSP 1 add-ons against this build in a separate save. Their compatibility is specific to each installation. |
-| MOD-02 | Partial | [Extensions], [Sections], [Instruments] | Register a panel, open it from Home, dispose the handle and verify removal. Part configs and the yard services are accessible. Physics remains with the game. |
-| MOD-03 | Partial | [Base], [Sections], [Economy] | Inspect the physical section definitions and level allocation. New economic roles or production rules require code changes. |
+| MOD-02 | Partial | [Extensions], [Info], [Settlement] | Register a panel and inspect a read-only snapshot of site state. Dispose the handle and recheck after a scene change. This interface is scoped to Farbound. |
+| MOD-03 | Code | [Base], [Architecture], [Style] | Register a physical greenhouse via a FARBOUND_SECTION config. Compare loaded and packed bonuses. Try a duplicate mapping and verify native roles are protected. |
 | MOD-04 | Code | [Extensions], [Style] | Build the sample panel in the interface guide and check navigation, text focus, registration and disposal. |
 | MOD-05 | Outside | — | This expansion runs in KSP 1. It has no KSP 2 save or mod importer. |
-| MOD-06 | Gap | Host | No physics engine scalability changes or verified performance gain on large saves. |
+| MOD-06 | Partial | [Economy], [District], [Scale] | Compare long warps against a shift-by-shift reference. A district adds one mesh without introducing rigid bodies per block. Stock joint physics and large-save frame rates remain outside this optimization. |
 | MOD-07 | Partial | [Pilot], [Plant] | Compare packed burns and unloaded production with ordinary flight. These scoped calculations leave terrain memory, graphics and KSP physics detail unchanged. |
 
 ## Distribution and platform commitments
@@ -266,3 +266,34 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 [Arc]: ../src/Architecture/FarboundCentrifuge.cs
 [Extensions]: ../src/Bridge/FarboundExtensions.cs
 [Style]: ../docs/Extensions.md
+[Cards]: ../src/Workshop/Bench.cs
+[Controls]: ../GameData/Farbound/Workshop/SparControls.cfg
+[Identity]: ../src/Workshop/Identity.cs
+[Stages]: ../src/Workshop/StagePanel.cs
+[Nodes]: ../src/Workshop/Connections.cs
+[Pulse]: ../src/Propulsion/FarboundPulseDrive.cs
+[Cells]: ../GameData/Farbound/Propulsion/Cadence.cfg
+[Tactical]: ../src/Flight/FlightSystems.cs
+[Batch]: ../src/Flight/SystemsPlan.cs
+[Tanks]: ../src/Flight/VesselSystems.cs
+[Director]: ../src/Ambience/FlightDirector.cs
+[Shots]: ../src/Ambience/ShotPath.cs
+[Classroom]: ../src/Exploration/FlightWorkshop.cs
+[Starter]: ../src/Exploration/StarterStack.cs
+[Research]: ../src/Exploration/Campaign.cs
+[ResearchUI]: ../src/Exploration/CampaignPanel.cs
+[CampaignHUD]: ../src/Exploration/CampaignFlight.cs
+[District]: ../src/Settlements/DistrictView.cs
+[Plan]: ../src/Settlements/SitePlan.cs
+[Mine]: ../src/Settlements/MiningLoop.cs
+[Rig]: ../src/Settlements/MiningPanel.cs
+[Pair]: ../src/Worlds/BinaryPanel.cs
+[Gravity]: ../src/Worlds/BinaryFlight.cs
+[BinaryMath]: ../src/Worlds/BinaryMath.cs
+[Agency]: ../src/Multiplayer/AgencyDesk.cs
+[Book]: ../src/Multiplayer/AgencyBook.cs
+[Trails]: ../src/Ambience/FlightTrails.cs
+[Devices]: ../src/Ambience/FlightLighting.cs
+[LED]: ../src/Ambience/LogitechLighting.cs
+[Info]: ../src/Bridge/SiteInfo.cs
+[Scale]: ../tests/Settlements/District.cs

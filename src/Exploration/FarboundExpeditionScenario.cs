@@ -7,7 +7,7 @@ namespace Farbound
 {
     [KSPScenario(ScenarioCreationOptions.AddToAllGames, GameScenes.SPACECENTER,
         GameScenes.TRACKSTATION, GameScenes.FLIGHT, GameScenes.EDITOR)]
-    public sealed class FarboundExpeditionScenario : ScenarioModule
+    public sealed partial class FarboundExpeditionScenario : ScenarioModule
     {
         internal static FarboundExpeditionScenario Current { get; private set; }
         internal Expedition Log { get; private set; } = new Expedition();
@@ -34,18 +34,26 @@ namespace Farbound
             Current = this;
             GameEvents.OnScienceRecieved.Add(OnScience);
             GameEvents.onVesselRecovered.Add(OnRecovered);
+            GameEvents.onDockingComplete.Add(OnDock);
+            GameEvents.onHideUI.Add(HidePin);
+            GameEvents.onShowUI.Add(ShowPin);
         }
 
         private void OnDestroy()
         {
             GameEvents.OnScienceRecieved.Remove(OnScience);
             GameEvents.onVesselRecovered.Remove(OnRecovered);
+            GameEvents.onDockingComplete.Remove(OnDock);
+            GameEvents.onHideUI.Remove(HidePin);
+            GameEvents.onShowUI.Remove(ShowPin);
             if (Current == this) Current = null;
         }
 
         private void OnScience(float amount, ScienceSubject subject, ProtoVessel vessel, bool recovered)
         {
-            if (Current == this && subject != null && ResearchMode) Log.StockScienceReceived(amount, subject.id);
+            if (Current != this || subject == null || !ResearchMode) return;
+            if (HighLogic.LoadedSceneIsFlight && !LunaRelay.CanControl(FlightGlobals.ActiveVessel)) return;
+            Log.StockScienceReceived(amount, subject.id);
         }
 
         private void OnRecovered(ProtoVessel vessel, bool quick)
@@ -67,6 +75,7 @@ namespace Farbound
             Notifications = node.GetValue("notify") != "off";
             FieldHints = node.GetValue("hints") == "on";
             lastHint = null;
+            lastReading = null;
             sitePins.Clear();
             CarrierId = 0;
             nextObservation = 0;
@@ -122,6 +131,8 @@ namespace Farbound
                 Surface = v.LandedOrSplashed || v.situation == Vessel.Situations.PRELAUNCH,
                 Splash = v.situation == Vessel.Situations.SPLASHED,
                 Altitude = v.altitude,
+                Periapsis = v.orbit == null ? 0 : v.orbit.PeA,
+                VerticalSpeed = v.verticalSpeed,
                 Latitude = v.latitude,
                 Longitude = v.longitude,
                 Radius = body.Radius,
@@ -146,6 +157,8 @@ namespace Farbound
         {
             f.GroundSpeed = v.srfSpeed;
             f.Height = v.heightFromTerrain;
+            if (f.Home && !f.Surface && f.Altitude < f.Atmosphere && f.GroundSpeed >= 60 && !Log.Has("wings"))
+                f.Winged = v.FindPartModulesImplementing<ModuleLiftingSurface>().Any(m => m.IsLifting);
             if (!f.Home && f.Surface && f.GroundSpeed >= 2 && !Log.Has("rover"))
                 f.DrivenWheels = v.FindPartModulesImplementing<ModuleWheels.ModuleWheelMotor>().Count;
             if (!f.BoundOrbit || f.Star) return;
@@ -177,9 +190,12 @@ namespace Farbound
                 Time.timeScale <= 0) return;
             nextObservation = Time.realtimeSinceStartup + 0.4f;
             var vessel = VesselInFlight();
-            if (vessel == null) return;
+            if (vessel == null || !LunaRelay.CanControl(vessel)) { lastReading = null; return; }
             var reading = Read(vessel, FieldHints);
             int before = Log.Count;
+            var pinned = Log.Pinned;
+            lastReading = reading;
+            ObserveOperations(vessel);
             ObserveChallenges(vessel, reading);
             Log.Observe(reading);
             if (Log.Practice != PracticeStep.Off && Log.Practice != PracticeStep.Complete && reading.Home && reading.Crew > 0)
@@ -208,7 +224,7 @@ namespace Farbound
                 archived = Log.Deliver(reading, Carriers(vessel).Select(p => p.flightID).ToArray());
             if (Log.Count > before || archived > 0)
             {
-                Message = "Farbound   /   " + (Log.Count - before) + " goals completed, " + archived + " reports archived.";
+                Message = (pinned != null && Log.Pinned == null ? pinned.Title + " complete" : "Farbound") + "   /   " + (Log.Count - before) + " goals completed, " + archived + " reports archived.";
                 if (Notifications) ScreenMessages.PostScreenMessage(Message, 4f, ScreenMessageStyle.UPPER_LEFT);
             }
         }
@@ -255,7 +271,7 @@ namespace Farbound
 
         internal void Collect(Vessel vessel, Part carrier, bool core, bool investigation = false)
         {
-            if (vessel != VesselInFlight() || vessel.packed || !vessel.IsControllable || Time.timeScale <= 0 ||
+            if (vessel != VesselInFlight() || !CanOperate(vessel) ||
                 carrier == null || carrier.vessel != vessel)
             {
                 Message = "Take control of the vessel and resume normal time before sampling.";

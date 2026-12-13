@@ -7,7 +7,7 @@ namespace Farbound
 {
     internal enum Region { Home, Satellite, LocalStar, LocalWorld, DistantStar, DistantWorld }
     internal enum Study { Ground, Ocean, Air, UpperAir, Orbit, Transit, Core, Site }
-    internal enum Track { Expedition, Interstellar, Challenge }
+    internal enum Track { Expedition, Interstellar, Challenge, Operations }
     internal enum PracticeStep { Off, Armed, Ready, Climb, Return, Complete }
 
     internal sealed class FlightReading
@@ -17,7 +17,8 @@ namespace Farbound
         internal double Altitude, Atmosphere, Latitude, Longitude;
         internal bool Surface, Splash, BoundOrbit, Linked;
         internal double Radius, Inclination, Eccentricity, Period, Day, MissionTime, GroundSpeed, Height;
-        internal bool Relay, Lab, Formation, Giant, GiantMoon;
+        internal bool Relay, Lab, Formation, Giant, GiantMoon, Winged;
+        internal double Periapsis, VerticalSpeed;
         internal int DrivenWheels;
         internal int Crew;
 
@@ -63,6 +64,7 @@ namespace Farbound
         internal Study Kind;
         // Zero means the report is already in the archive.
         internal uint Holder;
+        internal int AwardBonus;
 
         internal string Subject { get { return Kind + "/" + Uri.EscapeDataString(Body) + "/" + Uri.EscapeDataString(Biome); } }
         internal string Title { get { return Body + " / " + Name(Kind) + (Biome.Length == 0 ? "" : " / " + Biome); } }
@@ -88,14 +90,14 @@ namespace Farbound
             {
                 int scale = Region == Region.Home ? 1 : Region == Region.Satellite ? 2 :
                     (Region == Region.DistantStar || Region == Region.DistantWorld) ? 6 : 3;
-                return (Kind == Study.Core ? 10 : Kind == Study.Site ? 7 : 3) * scale;
+                return (Kind == Study.Core ? 10 : Kind == Study.Site ? 7 : 3) * scale + AwardBonus;
             }
         }
     }
 
     // Pure campaign state. Only the active flight feeds observations. Each subject
     // can earn credit once per save even if two probes collect it independently.
-    internal sealed class Expedition
+    internal sealed partial class Expedition
     {
         internal const double SurveyPower = 8, CorePower = 12, SitePower = 10;
         internal static readonly ExpeditionGoal[] Goals =
@@ -115,6 +117,14 @@ namespace Farbound
             new ExpeditionGoal(Track.Interstellar, "capture", 60, "Stay a while", "Settle into a closed orbit around a world in another star system."),
             new ExpeditionGoal(Track.Interstellar, "farLand", 75, "A new horizon", "Touch down on a world in another star system."),
             new ExpeditionGoal(Track.Interstellar, "farReport", 90, "Postcard from afar", "Archive a survey of a world orbiting another star. Carry the data home if the link falls short."),
+            new ExpeditionGoal(Track.Operations, "wings", 6, "Survey run", "Fly a lifting wing at home above 200 m terrain height and at least 60 m/s, within 2 m/s of level flight."),
+            new ExpeditionGoal(Track.Operations, "docked", 15, "Join the dots", "Dock two ports in orbit while flying one of the vessels."),
+            new ExpeditionGoal(Track.Operations, "plates", 9, "A point that moves", "Photograph a tracked asteroid or comet twice from space, at least ten game minutes apart."),
+            new ExpeditionGoal(Track.Operations, "close", 22, "Meet the traveller", "Approach an object with a completed telescope pair to 2 km and less than 20 m/s relative speed."),
+            new ExpeditionGoal(Track.Operations, "hearth", 10, "First shift", "Commission a surface settlement with a crewed Hearth and at least ten kits."),
+            new ExpeditionGoal(Track.Operations, "station", 12, "Night watch", "Bring a Hearth online in a stable orbit."),
+            new ExpeditionGoal(Track.Operations, "yard", 15, "Open for assembly", "Bring a shipyard online at a settlement."),
+            new ExpeditionGoal(Track.Operations, "line", 20, "Regular service", "Prove a Courier leg, then let an automated route deliver its first shipment."),
             new ExpeditionGoal(Track.Challenge, "science", 3, "Peer review", "Transmit or recover a stock science experiment for positive science credit."),
             new ExpeditionGoal(Track.Challenge, "splash", 3, "Salt spray", "Archive a water column survey while splashed down."),
             new ExpeditionGoal(Track.Challenge, "polar", 5, "Over the pole", "Pass 80 degrees north or south in a closed orbit around a world."),
@@ -207,6 +217,7 @@ namespace Farbound
         private void Complete(string id)
         {
             if (!completed.Add(id)) return;
+            if (Pinned != null && Pinned.Id == id) Pinned = null;
             PendingScience += Goals.First(goal => goal.Id == id).Value;
         }
 
@@ -226,6 +237,8 @@ namespace Farbound
                 if (!f.Surface && f.Altitude >= 1000) Complete("lift");
                 if (f.InSpace) Complete("space");
                 if (f.BoundOrbit) Complete("orbit");
+                if (f.Winged && !f.Surface && f.Altitude < f.Atmosphere && f.Height > 200 &&
+                    f.GroundSpeed >= 60 && Math.Abs(f.VerticalSpeed) <= 2) Complete("wings");
             }
             if (f.Region == Region.Satellite)
             {
@@ -275,7 +288,7 @@ namespace Farbound
             var kind = core ? Study.Core : f.Band;
             var biome = core ? "" : f.SurveyBiome;
             if (holder == 0 || string.IsNullOrEmpty(f.Body) || (core && !f.CanSample) ||
-                Known(f.Body, kind, holder, biome) || !spendPower(core ? CorePower : SurveyPower)) return false;
+                Known(f.Body, kind, holder, biome) || !spendPower(Power(kind))) return false;
             reports.Add(new FieldReport { Body = f.Body, Region = f.Region, Kind = kind, Holder = holder, Biome = biome });
             if (kind == Study.UpperAir && f.Home) Complete("highAir");
             return true;
@@ -284,7 +297,7 @@ namespace Farbound
         internal bool CanLocate(FieldSite site, ICollection<uint> aboard)
         {
             if (site == null) return false;
-            return site.Body == "Kerbin" || reports.Any(r => r.Body == site.Body && r.Kind == Study.Orbit &&
+            return site.Body == "Kerbin" || Researched("atlas") || reports.Any(r => r.Body == site.Body && r.Kind == Study.Orbit &&
                 (r.Holder == 0 || (aboard != null && aboard.Contains(r.Holder))));
         }
 
@@ -292,7 +305,7 @@ namespace Farbound
         {
             FieldSite site = FieldSite.For(f.Body);
             if (holder == 0 || aboard == null || !aboard.Contains(holder) || !CanLocate(site, aboard) ||
-                !site.Contains(f) || Known(f.Body, Study.Site, holder) || !spendPower(SitePower)) return false;
+                !site.Contains(f) || Known(f.Body, Study.Site, holder) || !spendPower(Power(Study.Site))) return false;
             reports.Add(new FieldReport { Body = f.Body, Region = f.Region, Kind = Study.Site, Holder = holder });
             return true;
         }
@@ -318,6 +331,7 @@ namespace Farbound
                 if (!(f.Home && f.Surface) && (!f.Linked || r.Kind == Study.Core)) continue;
                 if (Known(r.Body, r.Kind, 0, r.Biome)) continue;
                 r.Holder = 0;
+                r.AwardBonus = Bonus(r.Kind, r.Region);
                 PendingScience += r.Value;
                 count++;
                 bool core = r.Kind == Study.Core;
@@ -370,19 +384,27 @@ namespace Farbound
                 if (Has(goal.Id)) yield return "1|goal|" + goal.Id;
             foreach (string id in instruments)
                 yield return "1|instrument|" + Uri.EscapeDataString(id);
+            foreach (string row in SaveCampaign()) yield return row;
             foreach (var report in reports)
                 yield return "1|report|" + report.Region + "|" + report.Kind + "|" +
-                    report.Holder.ToString(CultureInfo.InvariantCulture) + "|" + Uri.EscapeDataString(report.Body) + "|" + Uri.EscapeDataString(report.Biome);
+                    report.Holder.ToString(CultureInfo.InvariantCulture) + "|" + Uri.EscapeDataString(report.Body) + "|" + Uri.EscapeDataString(report.Biome) + "|" + report.AwardBonus.ToString(CultureInfo.InvariantCulture);
         }
 
         internal static Expedition Restore(IEnumerable<string> rows)
         {
             var result = new Expedition();
+            var projects = new HashSet<string>();
+            string pin = null;
             foreach (string row in rows)
             {
                 if (string.IsNullOrEmpty(row)) continue;
                 string[] fields = row.Split('|');
                 if (fields.Length < 3 || fields[0] != "1") continue;
+                if (fields[1] == "project") projects.Add(fields[2]);
+                if (fields[1] == "pin") pin = fields[2];
+                if (fields[1] == "grant" && Projects.Any(p => p.Id == fields[2] && p.Grant > 0))
+                    result.grants.Add(fields[2]);
+                if (fields[1] == "plate") result.LoadPlate(fields);
                 int pending;
                 if (fields[1] == "pending" && int.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out pending) &&
                     pending >= 0 && pending <= 1000000) result.PendingScience = pending;
@@ -400,7 +422,7 @@ namespace Farbound
                     result.PracticePod = holder;
                     result.PracticeStart = launchHeight;
                 }
-                if (fields[1] != "report" || fields.Length < 6 || fields.Length > 7 || !Enum.IsDefined(typeof(Region), fields[2]) ||
+                if (fields[1] != "report" || fields.Length < 6 || fields.Length > 8 || !Enum.IsDefined(typeof(Region), fields[2]) ||
                     !Enum.IsDefined(typeof(Study), fields[3]) || !uint.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out holder) ||
                     fields[5].Length == 0 || fields[5].Length > 1024) continue;
                 var report = new FieldReport
@@ -408,11 +430,16 @@ namespace Farbound
                     Region = (Region)Enum.Parse(typeof(Region), fields[2]),
                     Kind = (Study)Enum.Parse(typeof(Study), fields[3]),
                     Body = Uri.UnescapeDataString(fields[5]),
-                    Biome = fields.Length == 7 ? Uri.UnescapeDataString(fields[6]) : "",
+                    Biome = fields.Length >= 7 ? Uri.UnescapeDataString(fields[6]) : "",
                     Holder = holder
                 };
+                int bonus;
+                if (fields.Length == 8 && holder == 0 && int.TryParse(fields[7], NumberStyles.None,
+                    CultureInfo.InvariantCulture, out bonus) && bonus <= 10) report.AwardBonus = bonus;
                 if (!result.Known(report.Body, report.Kind, holder, report.Biome)) result.reports.Add(report);
             }
+            foreach (var project in Projects) if (projects.Contains(project.Id)) result.Research(project.Id);
+            result.PinMission(pin);
             return result;
         }
     }

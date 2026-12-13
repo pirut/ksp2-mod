@@ -5,7 +5,7 @@ namespace Farbound
 {
     // Render only the current assembly. The stock editor camera, part layers,
     // renderer materials and simultaneous mouse interaction remain untouched.
-    internal sealed class DraftingView : MonoBehaviour
+    internal sealed partial class DraftingView : MonoBehaviour
     {
         private static readonly string[] Faces = { "Front", "Rear", "Left", "Right", "Top", "Below" };
         private static readonly Vector3[] Axes = { Vector3.forward, Vector3.back, Vector3.right,
@@ -101,6 +101,7 @@ namespace Farbound
                     refresh = now + .12f;
                 }
                 GUI.DrawTexture(canvas, film, ScaleMode.StretchToFill, false);
+                if (error == null) Overlay(ship, canvas);
             }
             if (e.type == EventType.MouseDown && e.button == 0 && canvas.Contains(e.mousePosition))
             {
@@ -133,7 +134,7 @@ namespace Farbound
             if (scale != zoom) { zoom = scale; refresh = 0; }
             GUILayout.EndHorizontal();
             if (selected == null || selected.partInfo == null) return;
-            GUILayout.Label("Selected    " + selected.partInfo.title);
+            GUILayout.Label((selected == ship.parts[0] ? "Root    " : "Selected    ") + selected.partInfo.title);
             GUILayout.Label(string.Format("{0} bounds    {1:N2} m wide    {2:N2} m high",
                 centerSelected ? "Part" : "Craft", size.x, size.y));
             GUILayout.BeginHorizontal();
@@ -142,7 +143,7 @@ namespace Farbound
             if (selected.FindModuleImplementing<FarboundWing>() != null && GUILayout.Button("Shape wing"))
                 WorkshopPanel.Select(selected, true);
             GUILayout.EndHorizontal();
-            GUILayout.Label("Click a visible part to select it. Views follow the hangar axes. Dimensions use renderer bounds and can include empty space.");
+            Inspect(ship);
         }
 
         private void Render(ShipConstruct ship)
@@ -188,6 +189,7 @@ namespace Farbound
             view.orthographicSize = Mathf.Max(.05f, Mathf.Max(size.y, size.x / Aspect) * .55f / zoom);
             view.nearClipPlane = .01f;
             view.farClipPlane = distance * 2 + 1;
+            if (layer == 1) Balance(ship);
             view.Render();
             drawing.Clear();
         }

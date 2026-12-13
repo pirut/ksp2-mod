@@ -59,11 +59,19 @@ namespace Farbound
         }
 
         // All active vaults feed together. Retain each vault's share of the remaining fuel.
-        internal void Debit(double tonnes)
+        internal bool Debit(double tonnes)
         {
+            double fuel = 0;
+            foreach (PartResource tank in tanks)
+            {
+                if (!tank.flowState || !(tank.amount > 0)) return false;
+                fuel += tank.amount * tank.info.density;
+            }
+            if (!(tonnes > 0 && tonnes <= fuel && fuel == Profile.Fuel)) return false;
             double fraction = Math.Max(0, 1 - tonnes / Profile.Fuel);
             foreach (PartResource tank in tanks)
                 tank.amount *= fraction;
+            return true;
         }
     }
 
@@ -72,6 +80,11 @@ namespace Farbound
     {
         internal static FarboundRailPilot Instance { get; private set; }
         internal readonly DriveBank Bank = new DriveBank();
+        internal readonly PulseBank Pulses = new PulseBank();
+        internal bool Pulsed { get; private set; }
+        internal int BeatsLeft { get; private set; }
+        internal int SpentCells { get; private set; }
+        internal double NextPulse { get; private set; }
         internal string Message { get; private set; }
         internal bool Running { get; private set; }
         internal bool Armed { get; private set; }
@@ -87,6 +100,8 @@ namespace Farbound
         private double lastUT;
         private float armedAt;
         private Orbit trial;
+        private int parts;
+        private bool economy;
 
         private void Awake()
         {
@@ -117,7 +132,7 @@ namespace Farbound
 
         internal void Watch(Vessel ship)
         {
-            if (Armed || ship == null) return;
+            if (Armed || ship == null || !LunaRelay.CanControl(ship)) return;
             vessel = ship;
             primary = ship.mainBody;
             Watching = true;
@@ -132,7 +147,8 @@ namespace Farbound
 
         private void CheckWatch()
         {
-            if (vessel == null || vessel != FlightGlobals.ActiveVessel || vessel.mainBody != primary)
+            if (vessel == null || vessel != FlightGlobals.ActiveVessel || vessel.mainBody != primary ||
+                !LunaRelay.CanControl(vessel))
             {
                 CancelWatch();
                 return;
@@ -151,8 +167,9 @@ namespace Farbound
 
         internal static string CheckFlight(Vessel ship)
         {
+            if (FlightDriver.Pause || FlightPanel.Planning) return "Resume flight before arming.";
             if (ship == null || !ship.loaded || !ship.IsControllable || ship.orbit == null ||
-                ship.orbit.referenceBody != ship.mainBody)
+                ship.orbit.referenceBody != ship.mainBody || !LunaRelay.CanControl(ship))
                 return "Take control of the vessel before arming.";
             if (ship.situation != Vessel.Situations.ORBITING &&
                 ship.situation != Vessel.Situations.ESCAPING &&
@@ -180,8 +197,37 @@ namespace Farbound
                 return;
             }
 
+            Pulsed = false;
+            StartProgram(active, axis, aim, deltaV, mode);
+        }
+
+        internal void ArmPulse(DriveHeading axis, int beats, bool economical)
+        {
+            if (Armed) return;
+            Vessel active = FlightGlobals.ActiveVessel;
+            Message = Pulses.Inspect(active, economical) ?? CheckFlight(active);
+            if (Message != null) return;
+            PulseProfile drive = Pulses.Profile;
+            if (axis < DriveHeading.Prograde || axis > DriveHeading.AntiNormal ||
+                beats <= 0 || beats > drive.Available)
+            {
+                Message = "Check the pulse count and unlocked vaults.";
+                return;
+            }
+            Pulses.Capture();
+            Pulsed = true;
+            BeatsLeft = beats;
+            SpentCells = 0;
+            NextPulse = drive.Interval;
+            economy = economical;
+            StartProgram(active, axis, default(DriveVector), drive.DeltaV(beats), "Cadence · " + axis);
+        }
+
+        private void StartProgram(Vessel active, DriveHeading axis, DriveVector aim, double deltaV, string mode)
+        {
             CancelWatch();
             vessel = active;
+            parts = vessel.parts.Count;
             primary = vessel.mainBody;
             heading = axis;
             direction = aim;
@@ -197,8 +243,14 @@ namespace Farbound
         internal void Stop(string reason)
         {
             bool stopWarp = Running && FlightGlobals.ActiveVessel == vessel && TimeWarp.CurrentRate > 1;
+            bool stopPulses = Armed && Pulsed;
             Armed = Running = false;
             Message = reason + "  Delivered " + Delivered.ToString("N1") + " m/s.";
+            if (stopPulses)
+            {
+                Message += "  " + SpentCells + " cells used.";
+                Pulses.SelectDrives(false);
+            }
             if (stopWarp) EndWarp();
             ScreenMessages.PostScreenMessage("Farbound | " + Message, 5f, ScreenMessageStyle.UPPER_CENTER);
         }
@@ -211,9 +263,16 @@ namespace Farbound
             TimeWarp.SetRate(0, true);
         }
 
+        private void Update()
+        {
+            if (!Armed || FlightDriver.Pause || FlightPanel.Planning ||
+                InputLockManager.IsLocked(ControlTypes.KEYBOARDINPUT)) return;
+            if (GameSettings.THROTTLE_CUTOFF.GetKeyDown()) Stop("Throttle cutoff.");
+        }
+
         private void FixedUpdate()
         {
-            if (!Armed && !Watching) return;
+            if ((!Armed && !Watching) || FlightDriver.Pause || FlightPanel.Planning) return;
             try
             {
                 if (Watching) CheckWatch();
@@ -229,12 +288,14 @@ namespace Farbound
 
         private void Tick()
         {
-            if (vessel == null || FlightGlobals.ActiveVessel != vessel || vessel.mainBody != primary)
+            if (vessel == null || FlightGlobals.ActiveVessel != vessel || vessel.mainBody != primary ||
+                vessel.parts.Count != parts)
             {
                 Stop("Vessel or sphere of influence changed.");
                 return;
             }
-            string issue = CheckFlight(vessel) ?? Bank.Inspect(vessel);
+            string issue = CheckFlight(vessel) ??
+                (Pulsed ? Pulses.Inspect(vessel, economy, true) : Bank.Inspect(vessel));
             if (issue != null)
             {
                 Stop(issue);
@@ -272,8 +333,22 @@ namespace Farbound
             double soi = primary.sphereOfInfluence;
             if (!(soi > 0)) soi = double.PositiveInfinity;
             DriveStep step;
-            issue = DriveMath.Advance(Sample(live, lastUT), Bank.Profile, primary.gravParameter,
-                Floor(primary), soi, heading, direction, elapsed, Remaining, out step);
+            PulseStep pulse = default(PulseStep);
+            if (Pulsed)
+            {
+                issue = PulseMath.Advance(Sample(live, lastUT), Pulses.Profile, primary.gravParameter,
+                    Floor(primary), soi, heading, elapsed, NextPulse, BeatsLeft, out pulse);
+                if (issue == null && pulse.Beats == 0)
+                {
+                    lastUT = now;
+                    NextPulse = pulse.Next;
+                    return;
+                }
+                step = pulse.Burn;
+            }
+            else
+                issue = DriveMath.Advance(Sample(live, lastUT), Bank.Profile, primary.gravParameter,
+                    Floor(primary), soi, heading, direction, elapsed, Remaining, out step);
             if (issue != null)
             {
                 Stop(issue);
@@ -292,19 +367,34 @@ namespace Farbound
                 return;
             }
             RailState backup = Sample(live, now);
-            try { Apply(live, step.State, primary, now); }
+            try
+            {
+                Apply(live, step.State, primary, now);
+                if (!(Pulsed ? Pulses.Debit(pulse.Cells) : Bank.Debit(step.Fuel)))
+                {
+                    Apply(live, backup, primary, now);
+                    Stop("Fuel supply changed during the step.");
+                    return;
+                }
+            }
             catch
             {
                 Apply(live, backup, primary, now);
                 throw;
             }
-            Bank.Debit(step.Fuel);
+            vessel.resourcesDirty = true;
             Delivered += step.DeltaV;
             Remaining = Math.Max(0, Remaining - step.DeltaV);
+            if (Pulsed)
+            {
+                BeatsLeft -= pulse.Beats;
+                SpentCells += pulse.Cells;
+                NextPulse = pulse.Next;
+            }
             lastUT = now;
             if (vessel.patchedConicSolver != null) vessel.patchedConicSolver.UpdateFlightPlan();
-            if (Remaining < 0.0001) Stop("Program complete.");
-            else if (step.Fuel >= Bank.Profile.Fuel) Stop("Pellets exhausted.");
+            if (Pulsed ? BeatsLeft == 0 : Remaining < 0.0001) Stop("Program complete.");
+            else if (!Pulsed && step.Fuel >= Bank.Profile.Fuel) Stop("Pellets exhausted.");
         }
     }
 }

@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="../../src/Multiplayer/MissionRoom.cs" Link="MissionRoom.cs" />
     <Compile Include="../../src/Multiplayer/ScenarioPublication.cs" Link="ScenarioPublication.cs" />
+    <Compile Include="../../src/Multiplayer/AgencyBook.cs" Link="AgencyBook.cs" />
   </ItemGroup>
 </Project>

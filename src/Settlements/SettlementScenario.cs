@@ -62,6 +62,12 @@ namespace Farbound
             else if (StableOrbit(v)) Data.RecordFirst("orbit-" + v.mainBody.bodyName);
         }
 
+        internal Vessel Anchor(Settlement site)
+        {
+            Vessel result;
+            return site.Online && anchors.TryGetValue(site.Core, out result) ? result : null;
+        }
+
         internal static bool StableOrbit(Vessel v)
         {
             return v.situation == Vessel.Situations.ORBITING && v.orbit != null &&
@@ -177,7 +183,7 @@ namespace Farbound
             siteId = siteName = null;
             availableKits = 0;
             var game = SettlementScenario.Current;
-            if (game == null || !game.Ready) return false;
+            if (game == null || !game.Ready || !LunaRelay.CanControl(vessel)) return false;
             Settlement site = game.Nearby(vessel, true);
             if (site == null) return false;
             siteId = site.Core.ToString(CultureInfo.InvariantCulture);
@@ -186,7 +192,7 @@ namespace Farbound
             return true;
         }
 
-        private static Settlement GetSite(string siteId)
+        internal static Settlement GetSite(string siteId)
         {
             uint core;
             var game = SettlementScenario.Current;
@@ -197,7 +203,7 @@ namespace Farbound
         public static bool TrySpendKits(string siteId, double kits)
         {
             Settlement s = GetSite(siteId);
-            return s != null && s.HasYard && SettlementScenario.Current.InRange(s, FlightGlobals.ActiveVessel)
+            return s != null && s.HasYard && LunaRelay.CanControl(FlightGlobals.ActiveVessel) && SettlementScenario.Current.InRange(s, FlightGlobals.ActiveVessel)
                 && s.Spend(Freight.Kits, kits);
         }
 
@@ -220,7 +226,7 @@ namespace Farbound
         internal static string Found(SettlementScenario game, Vessel v, string name, out uint selected)
         {
             selected = 0;
-            if (LunaRelay.GuestMode || !game.Ready || v == null || !v.loaded || v.packed || v.mainBody == null || v.isEVA ||
+            if (LunaRelay.GuestMode || !game.Ready || v == null || !LunaRelay.CanControl(v) || !v.loaded || v.packed || v.mainBody == null || v.isEVA ||
                 !v.IsControllable || Time.timeScale <= 0 || TimeWarp.CurrentRateIndex != 0)
                 return "Return to flight at normal speed.";
             if (v.GetCrewCount() < 1) return "Bring a crew member to commission the Hearth.";
@@ -265,21 +271,39 @@ namespace Farbound
             return SettlementNetwork.Positive(abundance) ? Math.Min(100, baseline + 800 * abundance) : baseline;
         }
 
+        private static double FillCells(Vessel v, double request)
+        {
+            double remaining = Math.Floor(-request), accepted = 0;
+            foreach (Part part in v.parts)
+            {
+                if (remaining < 1) break;
+                if (part == null || !part.Resources.Contains("FarboundPulseCell")) continue;
+                var cells = part.Resources["FarboundPulseCell"];
+                if (!cells.flowState || !(cells.amount >= 0 && cells.maxAmount >= cells.amount)) continue;
+                double units = Math.Min(remaining, Math.Floor(cells.maxAmount - cells.amount));
+                cells.amount += units;
+                remaining -= units;
+                accepted += units;
+            }
+            return -accepted;
+        }
+
         // A positive request moves material from the craft into the settlement.
         // A negative request fills the craft. Bill only the amount actually transferred.
         internal static double Transfer(SettlementScenario game, Settlement s, Vessel v,
             Freight kind, string resource, double requested, double unitsPerStock)
         {
-            if (!game.InRange(s, v) || v.packed || !v.IsControllable || Time.timeScale <= 0 || TimeWarp.CurrentRateIndex != 0 ||
+            if (!game.InRange(s, v) || !LunaRelay.CanControl(v) || v.packed || !v.IsControllable || Time.timeScale <= 0 || TimeWarp.CurrentRateIndex != 0 ||
                 v.rootPart == null || !SettlementNetwork.Positive(unitsPerStock))
                 return 0;
             return s.Exchange(kind, requested, unitsPerStock,
-                demand => v.rootPart.RequestResource(resource, demand, ResourceFlowMode.ALL_VESSEL));
+                demand => resource == "FarboundPulseCell" && demand < 0 ? FillCells(v, demand) :
+                    v.rootPart.RequestResource(resource, demand, ResourceFlowMode.ALL_VESSEL));
         }
 
         internal static bool Courier(SettlementScenario game, Settlement site, Vessel v, Part pod, Freight cargo)
         {
-            if (!game.InRange(site, v) || v.packed || !v.IsControllable || Time.timeScale <= 0 || TimeWarp.CurrentRateIndex != 0 ||
+            if (!game.InRange(site, v) || !LunaRelay.CanControl(v) || v.packed || !v.IsControllable || Time.timeScale <= 0 || TimeWarp.CurrentRateIndex != 0 ||
                 !Named(pod, PodPart) || !v.parts.Contains(pod)) return false;
             PartResource seal = pod.Resources[PayloadResource];
             if (seal == null || seal.maxAmount < 1) return false;
@@ -295,6 +319,17 @@ namespace Farbound
                 seal.amount = 1;
             }
             return true;
+        }
+    }
+
+    public static partial class FarboundExtensions
+    {
+        public static SiteInfo[] Sites()
+        {
+            var sim = SettlementScenario.Current;
+            if (sim == null || !sim.Ready || LunaRelay.GuestMode || !HighLogic.LoadedSceneIsFlight)
+                return new SiteInfo[0];
+            return sim.Data.Sites.ConvertAll(s => new SiteInfo(s)).ToArray();
         }
     }
 }

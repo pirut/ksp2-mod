@@ -10,13 +10,17 @@ import zlib
 
 SYSTEMS = Path(__file__).resolve().parents[2] / "GameData/Farbound/Systems"
 STARS = {"Oriven": 18_400_000_000_000, "Caldris": 42_600_000_000_000}
-SURFACES = {"Nerine", "Silex", "Spindle", "Orisca", "Ravel", "Kest"}
+SURFACES = {"Nerine", "Silex", "Spindle", "Orisca", "Ravel", "Kest",
+            "Ferrune", "Cairndel", "Mysa", "Tirin"}
+RINGED = {"Pelago", "Cairndel"}
 BODIES = set(STARS) | SURFACES | {"Pelago"}
 WATER = {"SoundingDeep", "TurquoiseShelf"}
 LANDMARKS = {
     "Silex": "TripletVents", "Nerine": "HarborCrescent", "Spindle": "NineSteps",
     "Orisca": "CompassPan", "Ravel": "FrostStar", "Kest": "TwinChimneys",
+    "Ferrune": "AnvilSteps", "Cairndel": "MirrorFan", "Mysa": "BrokenLoom", "Tirin": "PearlGates",
 }
+SITE_CENTERS = {"Ferrune": (18, 56), "Cairndel": (-35, -66), "Mysa": (-12, 117), "Tirin": (24, -134)}
 WEATHER = "EVE_CLOUDS:NEEDS[Kopernicus,EnvironmentalVisualEnhancements,!StockVolumetricClouds]"
 
 
@@ -111,10 +115,12 @@ def check_maps(folder, name, body, used):
     normal = plane(material["normals"], "Normal", 4)
     require(max(color) - min(color) > 80, f"{name}: empty color map")
     require(min(normal[0::4]) == min(normal[2::4]) == 255, f"{name}: bad normal packing")
-    if name == "Pelago":
+    if name in RINGED:
         ring = body.one("Rings").one("Ring").values
         dust = plane(ring["texture"], "Rings", 4, 4)[3::4]
-        require(max(dust) > 150 and min(dust) == 0, "Pelago rings have no visible structure")
+        require(max(dust) > 150 and min(dust) == 0, f"{name}: rings have no visible structure")
+        require(1000 < float(ring["innerRadius"]) < float(ring["outerRadius"]), f"{name}: ring radii")
+    if name == "Pelago":
         return set()
     props = body.one("Properties")
     require(body.one("Template").values["removeAllPQSMods"] == "true", f"{name}: stock terrain")
@@ -134,6 +140,12 @@ def check_maps(folder, name, body, used):
     site_color = bytes.fromhex("f25bce")
     require(colors[site_color] == LANDMARKS[name] and 100 < biome.count(site_color) < 2000,
             f"{name}: lost landmark or implausible footprint")
+    if name in SITE_CENTERS:
+        lat, lon = SITE_CENTERS[name]
+        x, y = int((180 + lon) * 1024 / 360), round((90 - lat) * 511 / 180)
+        require(all(biome[3*k:3*k+3] == site_color
+                    for k in (x + dx + 1024*(y+dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))),
+                f"{name}: site center and relief disagree")
     actual = {biome[k:k+3] for k in range(0, len(biome), 3)}
     require(actual == colors.keys(), f"{name}: mismatched biome map and legend")
     if name == "Nerine":
@@ -184,14 +196,42 @@ def check_orbits(bodies):
         bands[parent].append((a*(1-e)-sphere[name], a*(1+e)+sphere[name], name))
     for parent, children in bands.items():
         edge = radius[parent]
-        if parent == "Pelago":
+        if parent in RINGED:
             ring = bodies[parent].one("Rings").one("Ring").values
-            require(1000 < float(ring["innerRadius"]) < float(ring["outerRadius"]), "Bad rings")
             edge *= float(ring["outerRadius"])/1000
         for peri, apo, name in children:
             require(peri > edge and apo < sphere[parent], f"{name}: crosses parent limits")
         for a, b in combinations(sorted(children), 2):
             require(a[1] < b[0], f"Crossing SOIs {a[2]} and {b[2]}")
+
+    additions = {
+        "Ferrune": ("Oriven", 1_550_000_000, 295_000, .76),
+        "Cairndel": ("Caldris", 14_600_000_000, 905_000, 2.08),
+        "Mysa": ("Oriven", 20_800_000_000, 232_000, .21),
+        "Tirin": ("Mysa", 1_780_000, 176_000, .145),
+    }
+    for name, (parent, axis, r, gee) in additions.items():
+        orbit = bodies[name].one("Orbit").values
+        require((orbit["referenceBody"], float(orbit["semiMajorAxis"]), radius[name],
+                 float(bodies[name].one("Properties").values["geeASL"])) == (parent, axis, r, gee),
+                f"{name}: revised system and flight planner disagree")
+        require(bodies[name].one("ScaledVersion").values["type"] == "Vacuum", f"{name}: expected airless")
+    # The mass-weighted balance point must be in space. Tirin needs a bounded
+    # patched-conic sphere with room for both a low and a high science orbit.
+    orbit = bodies["Tirin"].one("Orbit").values
+    d = float(orbit["semiMajorAxis"])
+    center = d * mu["Tirin"] / (mu["Mysa"] + mu["Tirin"])
+    require(float(orbit["eccentricity"]) == float(orbit["inclination"]) == 0 and
+            bodies["Tirin"].one("Properties").values["tidallyLocked"] == "true" and
+            radius["Mysa"] < center < d - sphere["Tirin"] and sphere["Tirin"] == 670_000 and
+            3*d < sphere["Mysa"], "Mysa and Tirin must form a close circular pair")
+    heat = bodies["Ferrune"].one("HazardousBody").one("Instance")
+    altitude, latitude = heat.one("AltitudeCurve").keys, heat.one("LatitudeCurve").keys
+    require(float(heat.values["ambientTemp"]) == 1040 and heat.values["sumTemp"] == "false" and
+            [k[:2] for k in altitude] == [(0, 1), (6500, .98), (15000, .5), (50000, 0)] and
+            [k[:2] for k in latitude] == [(-90, .44), (-65, .65), (-25, .96), (0, 1),
+                                          (25, .96), (65, .65), (90, .44)],
+            "Ferrune must be hotter at the equator and have a safe orbital survey altitude")
 
 
 def check_weather(folder):
@@ -237,6 +277,7 @@ def check(folder):
     used = set()
     biomes = {name: check_maps(folder, name, bodies[name], used) for name in sorted(BODIES-STARS.keys())}
     require({f.name for f in (folder/"PluginData").glob("*.png")} == used, "Unused maps")
+    require(len(used) == 44, "Expected 44 distinct core maps")
     resources = parse(folder / "Resources.cfg").children
     worlds = resources["PLANETARY_RESOURCE:NEEDS[Kopernicus]"]
     require(len(worlds) == len(BODIES) and {r.values["PlanetName"] for r in worlds} == BODIES,
@@ -245,6 +286,8 @@ def check(folder):
         name = res.values["PlanetName"]
         d = res.one("Distribution").values
         lo, hi = float(d["MinAbundance"]), float(d["MaxAbundance"])
+        if name == "Ferrune":
+            require((lo, hi) == (14, 24), "Ferrune is missing its high Ore abundance")
         require(res.values["ResourceName"] == "Ore" and res.values["ResourceType"] == "0"
                 and 0 <= lo <= hi <= 100 and (lo > 0) == (name in SURFACES)
                 and int(d["PresenceChance"]) == (100 if name in SURFACES else 0), f"{name}: Ore")
@@ -263,12 +306,14 @@ def check(folder):
     crew = results("crewReport")
     require(all(name + situation in crew for name in bodies for situation in ("InSpaceLow", "InSpaceHigh")),
             "Incomplete orbital reports")
+    require(all(name + "SrfLanded" in crew for name in SURFACES), "Incomplete landing reports")
     count = len(samples) + len(crew) + len(results("atmosphereAnalysis"))
     for experiment, situation in (("gravityScan", "InSpaceLow"), ("evaReport", "SrfLanded")):
         entries = results(experiment)
         require(entries.keys() == {name + situation + site for name, site in LANDMARKS.items()},
                 f"{experiment}: orphan landmark reports")
         count += len(entries)
+    require(count == 125, "Expected 125 distinct stock reports")
     part = parse(folder / "Longwave.cfg").one("+PART[RelayAntenna100]:NEEDS[Kopernicus]")
     tx = part.one("@MODULE[ModuleDataTransmitter]").values
     reach = sqrt(float(tx["%antennaPower"]) * 250e9)

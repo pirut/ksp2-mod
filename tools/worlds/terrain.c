@@ -13,8 +13,11 @@
 enum { W = 1024, H = W/2, N = W*H };
 typedef struct { double x, y, z; } Vec;
 typedef struct { double height; Vec rgb; int biome; } Sample;
-typedef enum { SILEX, NERINE, SPINDLE, ORISCA, RAVEL, KEST, PELAGO } World;
-static const char *names[] = {"Silex","Nerine","Spindle","Orisca","Ravel","Kest","Pelago"};
+// Index is part of the terrain seed. Append new worlds after existing entries.
+typedef enum { SILEX, NERINE, SPINDLE, ORISCA, RAVEL, KEST, PELAGO,
+               FERRUNE, CAIRNDEL, MYSA, TIRIN, WORLD_COUNT } World;
+static const char *names[] = {"Silex","Nerine","Spindle","Orisca","Ravel","Kest","Pelago",
+                              "Ferrune","Cairndel","Mysa","Tirin"};
 static const uint8_t palette[][3] = {
     {14, 38, 77}, {41, 155, 162}, {213, 169, 90}, {166, 71, 49}, {230, 238, 249},
     {242, 91, 206}
@@ -69,7 +72,8 @@ static double fractal(Vec p, double f, uint32_t seed, int layers) {
 // relief, visible mineral deposits and the footprint used by stock experiments.
 static void landmark(World world, Vec p, double detail, Sample *s) {
     static const int centers[][2] = {
-        {24,-28}, {-38,17}, {107,22}, {-68,-28}, {-23,-43}, {-128,27}
+        {24,-28}, {-38,17}, {107,22}, {-68,-28}, {-23,-43}, {-128,27}, {0,0},
+        {56,18}, {-66,-35}, {117,-12}, {-134,24}
     };
     if(world == PELAGO) return;
     double lon=centers[world][0]*PI/180, lat=centers[world][1]*PI/180;
@@ -116,6 +120,35 @@ static void landmark(World world, Vec p, double detail, Sample *s) {
         double peak=bell(hypot(fabs(u)-.30,w)+grain,.25);
         depth=.34+.42*peak;
         mineral=blend(v(64,46,47),v(238,165,107),peak);
+        break;
+    }
+    case FERRUNE: {
+        double shelf=unit(.5+.56*w+.09*u+grain)*5;
+        double edge=ramp(.65,.98,shelf-floor(shelf));
+        depth=.19+.095*(floor(shelf)+edge);
+        mineral=blend(v(113,50,47),v(255,193,87),.22+.78*bell(edge-.5,.38));
+        break;
+    }
+    case CAIRNDEL: {
+        double fan=ramp(.83,.56,fabs(u)-w*.59)*ramp(-.92,-.66,w);
+        double flutes=bell(sin(12*atan2(u,.94+w)+grain),.32)*fan;
+        depth=.31+.21*fan*(1-w)-.09*flutes;
+        mineral=blend(v(86,74,85),v(212,242,233),fan-.58*flutes);
+        break;
+    }
+    case MYSA: {
+        double slip=.21*ramp(-.07,.07,u);
+        double cord=bell(sin(11*(w+slip)+grain),.42);
+        double gap=bell(u,.066);
+        depth=.36+.16*cord-.18*gap;
+        mineral=blend(v(98,47,42),v(241,205,130),cord*(1-gap));
+        break;
+    }
+    case TIRIN: {
+        double arch=bell(hypot(.8*fabs(u)-.34,w)+grain-.24,.078);
+        double cut=bell(w+.092*sin(u*7),.084);
+        depth=.35+.28*arch-.17*cut;
+        mineral=blend(v(77,142,181),v(249,247,237),arch);
         break;
     }
     default: return;
@@ -231,6 +264,57 @@ static Sample sample(World world, Vec p) {
         }
         break;
     }
+    case FERRUNE: {
+        // Disrupted metal plates separated by sulfide-rich cracks.
+        double seam=bell(twist+.028*detail,.047);
+        double flood=ramp(-.09,-.29,base+.05*detail);
+        double knoll=bell(fabs(twist)-.13,.058)*(1-flood);
+        h=mix(.44+.39*base+.085*detail+.14*knoll,.17+.024*detail,flood)-.137*seam;
+        c=blend(v(69,39,49),v(198,107,66),ramp(.18,.63,h+.14*twist));
+        c=blend(c,v(217,189,150),ramp(.57,.74,h));
+        c=blend(c,v(255,177,65),seam);
+        b=seam>.56 ? 1 : flood>.57 ? 0 : knoll>.55 ? 3 : h>.59 ? 4 : 2;
+        break;
+    }
+    case CAIRNDEL: {
+        // Multiple scarp fronts encircle a heavy central uplift.
+        double r=chord(p,sphere(1.2,.67))+.066*twist;
+        double cliffs=bell(r-.69,.052)+.8*bell(r-.96,.037)+.68*bell(r-1.32,.04);
+        double core=bell(r,.27);
+        h=.43+.42*base+.08*detail+.26*cliffs+.34*core-.19*bell(r-.45,.16);
+        c=blend(v(47,50,64),v(157,117,100),ramp(.15,.55,h+.115*twist));
+        c=blend(c,v(233,218,191),ramp(.51,.8,h));
+        c=blend(c,v(148,192,192),cliffs*.86);
+        b=core>.45 ? 4 : cliffs>.41 ? 3 : r<.64 ? 0 : h<.34 ? 1 : 2;
+        break;
+    }
+    case MYSA: {
+        // Buckled sandstone with two faults offsetting the exposed folds.
+        double strike=p.z+.42*p.x+.054*twist;
+        double slip=.103*ramp(-.04,.04,strike)-.15*ramp(.31,.38,strike);
+        double crack=bell(strike,.025)+bell(strike-.345,.027);
+        double f=p.y+.31*p.z*p.z+.09*base+slip;
+        double ribs=bell(sin(f*32),.45);
+        h=.41+.32*base+.17*ribs-.18*crack+.06*detail;
+        c=blend(v(89,41,42),v(213,126,81),ramp(.16,.55,h+.12*twist));
+        c=blend(c,v(241,193,115),.87*ribs);
+        c=blend(c,v(65,43,55),crack);
+        b=crack>.43 ? 0 : lat>.88 ? 4 : ribs>.56 ? 3 : h<.385 ? 1 : 2;
+        break;
+    }
+    case TIRIN: {
+        // A blue equatorial sea of compacted snow pierced by isolated domes.
+        double sea=ramp(.52,.18,lat+.34*base);
+        double dome=ramp(.12,.39,twist+.15*detail);
+        double shear=bell(p.x-.32*p.z+.15*base,.043);
+        h=mix(.48+.34*base+.033*detail,.205+.026*detail,sea)+.225*dome-.124*shear;
+        c=blend(v(41,76,115),v(151,192,213),ramp(.11,.45,h+.06*detail));
+        c=blend(c,v(233,246,241),fmax(dome,ramp(.37,.68,h)));
+        c=blend(c,v(66,55,100),shear);
+        b=shear>.54 ? 1 : dome>.58 ? 3 : sea>.61 ? 0 : lat>.79 ? 4 : 2;
+        break;
+    }
+    default: break;
     }
     Sample s={unit(h),scale(c,1+.128*detail+.116*grit),b};
     landmark(world,p,detail,&s);
@@ -307,16 +391,33 @@ static int rings(void) {
     }
     return dump(profile,sizeof profile);
 }
+static int cairndel_rings(void) {
+    uint8_t profile[W][4];
+    for(int i=0;i<W;i++) {
+        double r=(i+.5)/W;
+        // A blue inner ring, a broken outer comb and one bright narrow arc.
+        double comb=.62+.26*cos(r*87)+.09*sin(r*283);
+        double dust=.71*bell(r-.193,.117)+comb*bell(r-.686,.168)+.85*bell(r-.939,.011);
+        dust*=ramp(0,.07,r)*ramp(1,.96,r)*(1-.89*bell(r-.73,.011));
+        dust*=.97+.083*hash(i,0,0,101);
+        profile[i][0]=byte(.585+.38*r);
+        profile[i][1]=byte(.735+.18*r);
+        profile[i][2]=byte(.924-.15*r);
+        profile[i][3]=byte(dust);
+    }
+    return dump(profile,sizeof profile);
+}
 int main(int argc,char **argv) {
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
     if(argc!=2) return 2;
     if(!strcmp(argv[1],"Rings")) return rings() ? 0 : 1;
+    if(!strcmp(argv[1],"CairndelRings")) return cairndel_rings() ? 0 : 1;
     if(!strcmp(argv[1],"Weather")) return weather() ? 0 : 1;
     int i=0;
-    while(i<=PELAGO && strcmp(argv[1],names[i])) i++;
-    if(i>PELAGO) return 2;
+    while(i<WORLD_COUNT && strcmp(argv[1],names[i])) i++;
+    if(i==WORLD_COUNT) return 2;
     World world=(World)i;
     for(int y=0;y<H;y++) {
         double lat=PI*(.5-y/(H-1.0));

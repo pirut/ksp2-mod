@@ -8,6 +8,10 @@ namespace Farbound
     {
         // Session options deliberately default to silence and do not touch game settings.
         internal static bool Music, Wind, Engines, Bells, Captions, Construction, Connections, Reflection;
+        internal static bool Airflow, Plumes;
+        internal static float Opacity = .55f;
+        private static readonly string[] Pages = { "Sound", "Effects", "Camera", "Devices" };
+        private static int page;
         internal static float Volume = 0.35f;
         internal static bool Audio { get { return (Music || Wind || Engines || Bells) && Volume > 0; } }
 
@@ -16,14 +20,25 @@ namespace Farbound
             if (HighLogic.LoadedSceneIsEditor)
                 return Construction || Connections ? "Assembly feedback on" : "Assembly feedback off";
             FarboundAmbience live = FarboundAmbience.Instance;
-            if (live == null) return "Flight audio";
-            if (!Audio && !Captions && !Reflection) return "Flight effects off";
+            if (live == null) return "Flight studio";
+            if (!Audio && !Captions && !Reflection && !Airflow && !Plumes && !live.Studio.Active)
+                return "Flight effects off";
             return live.NowPlaying;
         }
 
         public static void Draw()
         {
             FarboundAmbience live = FarboundAmbience.Instance;
+            page = GUILayout.Toolbar(page, Pages);
+            GUILayout.Space(6);
+            if (page == 1) { Effects(live); return; }
+            if (page > 1)
+            {
+                if (live == null) GUILayout.Label("Open this page in exterior flight.");
+                else if (page == 2) live.Studio.DrawCamera();
+                else live.Studio.DrawDevices(live.Mood);
+                return;
+            }
             GUILayout.Label("VEHICLE ASSEMBLY");
             Construction = GUILayout.Toggle(Construction, "  Play connection sounds in the editor");
             Connections = GUILayout.Toggle(Connections, "  Show connection type and part name");
@@ -43,15 +58,28 @@ namespace Farbound
             Volume = GUILayout.HorizontalSlider(Volume, 0, 1);
             GUILayout.EndHorizontal();
             GUILayout.Label("KSP's music, ambience, spacecraft and interface sliders also apply. The stock score keeps playing. Choices last until you quit KSP.");
-            GUILayout.Space(6);
-            GUILayout.Label("EXTERIOR LIGHT");
-            Reflection = GUILayout.Toggle(Reflection, "  Reflected light from planets and moons");
-            if (Reflection && live != null) GUILayout.Label(live.ReflectionStatus);
             if (live == null) return;
             if (live.Failed)
                 GUILayout.Label("Audio output unavailable. Captions still work. Check KSP.log for details.");
             GUILayout.Label("Start a countdown in Flight to hear the chimes. Stage manually when ready.");
             if (!string.IsNullOrEmpty(live.Last)) GUILayout.Label("Last cue     " + live.Last);
+        }
+
+        private static void Effects(FarboundAmbience live)
+        {
+            GUILayout.Label("EXTERIOR LIGHT");
+            Reflection = GUILayout.Toggle(Reflection, "  Reflected light from planets and moons");
+            if (Reflection && live != null) GUILayout.Label(live.ReflectionStatus);
+            GUILayout.Space(6);
+            GUILayout.Label("FLOW AND EXHAUST");
+            Airflow = GUILayout.Toggle(Airflow, "  Airflow trails and atmospheric entry glow");
+            Plumes = GUILayout.Toggle(Plumes, "  Exhaust plumes at firing nozzles");
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Opacity   " + Mathf.RoundToInt(Opacity * 100) + "%", GUILayout.Width(125));
+            Opacity = GUILayout.HorizontalSlider(Opacity, .05f, 1);
+            GUILayout.EndHorizontal();
+            if ((Airflow || Plumes) && live != null) GUILayout.Label(live.Studio.VisualStatus);
+            GUILayout.Label("These optional exterior effects leave stock visuals in place. Check part temperatures under Flight.");
         }
     }
 
@@ -59,6 +87,8 @@ namespace Farbound
     public sealed class FarboundAmbience : MonoBehaviour
     {
         internal static FarboundAmbience Instance { get; private set; }
+        internal readonly FlightStudio Studio = new FlightStudio();
+        internal FlightMood Mood { get { return mood; } }
         private readonly CountdownTracker count = new CountdownTracker();
         private readonly ReflectedLight reflection = new ReflectedLight();
         private readonly EngineNotice notice = new EngineNotice();
@@ -125,11 +155,15 @@ namespace Farbound
         {
             Instance = this;
             GameEvents.onStageActivate.Add(Stage);
+            GameEvents.onGamePause.Add(Studio.Suspend);
+            GameEvents.onGameSceneLoadRequested.Add(Leaving);
         }
 
         private void OnDisable()
         {
             GameEvents.onStageActivate.Remove(Stage);
+            GameEvents.onGamePause.Remove(Studio.Suspend);
+            GameEvents.onGameSceneLoadRequested.Remove(Leaving);
             if (Instance == this) Instance = null;
             StopAudio();
             ResetEffects();
@@ -137,6 +171,11 @@ namespace Farbound
             world = null;
             count.Observe(-1);
         }
+
+        private void Leaving(GameScenes scene) { Studio.Clear(); }
+        private void OnApplicationFocus(bool focused) { if (!focused) Studio.Suspend(); }
+        private void OnApplicationQuit() { Studio.Clear(); }
+        private void LateUpdate() { Studio.LateUpdate(vessel, engines); }
 
         private void StopAudio()
         {
@@ -217,6 +256,7 @@ namespace Farbound
 
         private void ResetEffects()
         {
+            Studio.Clear();
             reflection.Clear();
             engines.Clear();
             nextScan = nextSample = 0;
@@ -226,7 +266,7 @@ namespace Farbound
 
         private void SampleEngines(Vessel active)
         {
-            if ((!AmbiencePanel.Engines && !AmbiencePanel.Captions) || active.packed || active.isEVA)
+            if ((!AmbiencePanel.Engines && !AmbiencePanel.Captions && !AmbiencePanel.Plumes) || active.packed || active.isEVA)
             {
                 if (engines.Count > 0) engines.Clear();
                 nextScan = nextSample = 0;
@@ -298,6 +338,7 @@ namespace Farbound
             }
             if (FlightDriver.Pause || Time.timeScale == 0)
             {
+                Studio.Suspend();
                 if (source != null && !suspended)
                 {
                     source.Pause();
@@ -318,6 +359,7 @@ namespace Farbound
             vessel = active;
             world = active.mainBody;
             mood = current;
+            Studio.Update(this, mood);
             airflow = !active.packed && active.atmDensity > 0 ? SoundMap.Wind(active.dynamicPressurekPa) : 0;
             if (AmbiencePanel.Reflection) reflection.Update(active);
             else reflection.Clear();

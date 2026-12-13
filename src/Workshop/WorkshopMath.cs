@@ -5,6 +5,32 @@ namespace Farbound
 {
     internal static class BenchRules
     {
+        internal static bool Unoccupied(string id, string[] records)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            foreach (string record in records)
+            {
+                if (string.IsNullOrEmpty(record)) continue;
+                int split = record.IndexOf(',');
+                if (split < 0 || !string.Equals(record.Substring(0, split).Trim(), id, StringComparison.Ordinal)) continue;
+                string other = record.Substring(split + 1).Trim();
+                if (other.Length > 0 && other != "-1" && other != "None") return false;
+            }
+            return true;
+        }
+
+        internal static int SavedChoice(int source, int incomingCount, int existingCount)
+        {
+            return source >= 0 && source < incomingCount ? existingCount + source : existingCount;
+        }
+
+        internal static bool FitsStack(int hostSize, int candidateSize, bool hostAllowsStack,
+            bool candidateStacks, bool hostFree, bool candidateFree)
+        {
+            return hostSize >= 0 && hostSize == candidateSize && hostAllowsStack && candidateStacks
+                && hostFree && candidateFree;
+        }
+
         internal static bool ValidTitle(string text)
         {
             if (string.IsNullOrWhiteSpace(text) || text.Length > 36) return false;
@@ -14,9 +40,12 @@ namespace Farbound
         }
     }
 
+    internal enum SparRole { Wing, Flap, Tail }
+
     // Dimensions in metres, in the stock wing's frame. +Y is forward, -X is outboard.
     internal sealed class WingPlan
     {
+        internal readonly SparRole Role;
         public readonly float Span, Root, Tip, Setback, Depth;
         public const float MinSpan = 0.5f, MaxSpan = 12f;
         public const float MinRoot = 0.5f, MaxRoot = 8f;
@@ -24,12 +53,15 @@ namespace Farbound
         public const float MinSetback = -4f, MaxSetback = 8f;
         public const float MinDepth = 0.06f, MaxDepth = 0.48f;
 
-        public WingPlan(float span, float root, float tip, float setback, float depth)
+        public WingPlan(float span, float root, float tip, float setback, float depth, SparRole role = SparRole.Wing)
         {
+            Role = role;
             Span = Bound(span, MinSpan, MaxSpan, 4);
             Root = Bound(root, MinRoot, MaxRoot, 2.5f);
             Tip = Bound(tip, MinTip, MaxTip, 1);
-            Setback = Bound(setback, MinSetback, MaxSetback, 1.5f);
+            // A flap attaches at the middle of a straight leading edge. Its taper
+            // must change only the trailing edge or the hinge would open a gap.
+            Setback = role == SparRole.Flap ? (Tip - Root) / 2 : Bound(setback, MinSetback, MaxSetback, 1.5f);
             Depth = Bound(depth, MinDepth, MaxDepth, 0.2f);
         }
 
@@ -42,11 +74,13 @@ namespace Farbound
         public float Area => Span * (Root + Tip) / 2;
         // Integral of station * chord / integral of chord on [0,1].
         public float Balance => (Root + 2 * Tip) / (3 * (Root + Tip));
-        public float CenterX => -Balance * Span;
-        public float CenterY => -Balance * Setback;
+        internal float OriginX => Role == SparRole.Flap ? Span / 2 : 0;
+        internal float OriginY => Role == SparRole.Flap ? -Root / 2 : 0;
+        public float CenterX => OriginX - Balance * Span;
+        public float CenterY => OriginY - Balance * Setback;
         public float Lift => Area / 3.5f;
-        public float Mass => Lift * (0.08f + Depth * 0.1f); // tonnes
-        public int Cost => 30 + (int)Math.Round(Mass * 5500);
+        public float Mass => Lift * (0.08f + Depth * 0.1f) + (Role == SparRole.Wing ? 0 : .01f + Area * .004f);
+        public int Cost => (Role == SparRole.Wing ? 30 : 110) + (int)Math.Round(Mass * 5500);
         public float Chord(float station) => Root + (Tip - Root) * station;
 
         // The cap winds counterclockwise in the YZ plane. Each section is a
@@ -75,7 +109,7 @@ namespace Farbound
         {
             float chord = Chord(station);
             float thickness = Depth * chord / Math.Max(Root, Tip);
-            return new Point(-station * Span, -station * Setback + Y[index] * chord, Z[index] * thickness);
+            return new Point(OriginX - station * Span, OriginY - station * Setback + Y[index] * chord, Z[index] * thickness);
         }
 
         // Flat-shaded panels. Paint indexes are shell, leading edge, spar and stripe.

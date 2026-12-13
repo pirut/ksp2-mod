@@ -6,12 +6,13 @@ using Scenario = Farbound.FarboundExpeditionScenario;
 
 namespace Farbound
 {
-    public static class ExplorationPanel
+    public static partial class ExplorationPanel
     {
-        private static readonly string[] Pages = { "Missions", "Field lab", "Atlas", "Flight school" };
-        private static readonly string[] Missions = { "Main route", "Side missions", "Completed" };
-        private static readonly string[] SchoolPages = { "Flight lessons", "Landing simulator" };
-        private static int page, list, lesson, missionPage, schoolPage;
+        private static readonly string[] Pages = { "Missions", "Field lab", "Atlas", "Flight school", "Research" };
+        private static readonly string[] Missions = { "Main route", "Side missions", "Operations", "Completed" };
+        private static readonly string[] SchoolPages = { "Lessons", "Landing", "Docking", "Aircraft" };
+        private static readonly string[] LabPages = { "Surveys", "Telescope" };
+        private static int page, list, lesson, missionPage, schoolPage, labPage;
         private static string target;
         private static bool autoLesson = true;
 
@@ -21,6 +22,7 @@ namespace Farbound
             if (state == null) return "Loading expedition log";
             if (state.Log.Practice != PracticeStep.Off && state.Log.Practice != PracticeStep.Complete)
                 return "Flight school   /   " + Scenario.PracticeMessage(state.Log.Practice);
+            if (state.Log.Pinned != null) return "Pinned   /   " + state.Log.Pinned.Title;
             return state.Log.Count + " goals  /  " + state.Log.Reports.Count(r => r.Holder == 0) + " reports archived";
         }
 
@@ -40,6 +42,8 @@ namespace Farbound
                 if (schoolPage == 1) { LandingPanel.Draw(); return; }
             }
             LandingPanel.Suspend();
+            if (page == 3 && schoolPage == 2) { FlightWorkshop.Docking(); return; }
+            if (page == 3 && schoolPage == 3) { FlightWorkshop.Aircraft(); return; }
             var log = state.Log;
             if (LunaRelay.GuestMode)
                 GUILayout.Label("Guest flight. Field progress stays local. Only the room manager can submit shared science.");
@@ -61,7 +65,13 @@ namespace Farbound
 
             var vessel = Scenario.VesselInFlight();
             if (page == 0) DrawMissions(state);
-            else if (page == 1) DrawLab(state, vessel);
+            else if (page == 1)
+            {
+                labPage = GUILayout.Toolbar(labPage, LabPages);
+                if (labPage == 0) DrawLab(state, vessel);
+                else DrawTelescope(state, vessel);
+            }
+            else if (page == 4) DrawResearch(state, vessel);
             else if (page == 2) DrawAtlas(state, vessel);
             else DrawSchool(log, vessel);
         }
@@ -81,17 +91,26 @@ namespace Farbound
             bool distant = home != null && bodies != null && bodies.Any(b => b != null && b.isStar && b != Scenario.StarOf(home));
             int choice = GUILayout.Toolbar(list, Missions);
             if (choice != list) { list = choice; missionPage = 0; }
-            if (list != 2) GUILayout.Label("Fly in any order. Each goal counts once per save.");
+            if (log.Pinned != null)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Pinned   /   " + log.Pinned.Title);
+                if (GUILayout.Button("Unpin", GUILayout.Width(72))) log.PinMission(null);
+                GUILayout.EndHorizontal();
+            }
+            else if (list != 3) GUILayout.Label("Fly in any order. Pin a goal to track it in flight.");
+            if (log.Credits > 0 && GUILayout.Button("Research   /   " + log.Credits + " points available")) page = 4;
 
             var visible = new List<ExpeditionGoal>();
             foreach (var goal in Expedition.Goals)
             {
-                if (list == 2)
+                if (list == 3)
                 {
                     if (log.Has(goal.Id)) visible.Add(goal);
                     continue;
                 }
-                if (log.Has(goal.Id) || (list == 1) != (goal.Track == Track.Challenge)) continue;
+                if (log.Has(goal.Id) || (list == 1) != (goal.Track == Track.Challenge) ||
+                    (list == 2) != (goal.Track == Track.Operations)) continue;
                 if (!distant && goal.Track == Track.Interstellar ||
                     moons == 0 && goal.Id.StartsWith("moon", StringComparison.Ordinal) ||
                     moons < 2 && goal.Id == "siblings" ||
@@ -108,10 +127,21 @@ namespace Farbound
                 bool next = list == 0 && goal == visible[0];
                 GUILayout.BeginVertical(GUI.skin.box);
                 string reward = Scenario.ResearchMode ? "   +" + (goal.Value * Scenario.Multiplier).ToString("0.##") + " science" : "";
+                GUILayout.BeginHorizontal();
                 GUILayout.Label((next ? "NEXT   /   " : "") + goal.Title + reward);
+                if (list != 3 && GUILayout.Button(goal == log.Pinned ? "Unpin" : "Pin", GUILayout.Width(72)))
+                    log.PinMission(goal == log.Pinned ? null : goal.Id);
+                GUILayout.EndHorizontal();
                 GUILayout.Label(goal.Task);
-                string progress = list == 2 ? "" : log.Progress(goal.Id);
+                string progress = list == 3 ? "" : log.Progress(goal.Id);
                 if (progress.Length > 0) GUILayout.Label(progress);
+                if (goal.Track == Track.Operations && list != 3)
+                {
+                    if ((goal.Id == "docked" || goal.Id == "wings") && GUILayout.Button("Practise in flight school"))
+                    { page = 3; schoolPage = goal.Id == "docked" ? 2 : 3; }
+                    if ((goal.Id == "plates" || goal.Id == "close") && GUILayout.Button("Open the telescope"))
+                    { page = 1; labPage = 1; }
+                }
                 if (next && GUILayout.Button("Open the flight lesson"))
                 {
                     schoolPage = 0;
@@ -121,7 +151,7 @@ namespace Farbound
                 }
                 GUILayout.EndVertical();
             }
-            if (visible.Count == 0) GUILayout.Label(list == 2 ? "Completed missions will appear here." : "All available missions on this list are complete.");
+            if (visible.Count == 0) GUILayout.Label(list == 3 ? "Completed missions will appear here." : "All available missions on this list are complete.");
             if (list == 0 && !distant) GUILayout.Label("Interstellar missions appear when another star is installed.");
             if (!Scenario.ResearchMode) GUILayout.Label("Sandbox records your discoveries without changing the tech tree.");
             state.Notifications = GUILayout.Toggle(state.Notifications, "Show flight notifications");
@@ -136,7 +166,7 @@ namespace Farbound
                 if (eva != null && eva.loaded && eva.isEVA)
                 {
                     GUILayout.Label("On EVA, use your suit's experiments. Board a vessel to use its instruments or collect a Farbound core.");
-                    if (!eva.packed && eva.IsControllable && Time.timeScale > 0 && Scenario.ResearchMode) DrawInstruments(eva);
+                    if (Scenario.CanOperate(eva) && Scenario.ResearchMode) DrawInstruments(eva);
                 }
                 else GUILayout.Label("Fly a vessel with a command pod or probe core. Every command module can survey its surroundings and carry samples.");
                 return;
@@ -162,7 +192,7 @@ namespace Farbound
             GUILayout.Label("Carrier   /   " + (carrier.partInfo == null ? carrier.name : carrier.partInfo.title) + " #" + carrier.flightID);
             GUILayout.Label(f.Body + (f.SurveyBiome == "" ? "" : "   /   " + f.SurveyBiome) + "   /   " + (f.Linked ? "Home link available" : "No link. Data stays aboard until contact or landing at home."));
             GUILayout.BeginVertical(GUI.skin.box);
-            if (v.packed || !v.IsControllable || Time.timeScale <= 0)
+            if (!Scenario.CanOperate(v))
                 GUILayout.Label("Resume normal time and take control to collect data.");
             else
             {
@@ -175,14 +205,14 @@ namespace Farbound
             var cargo = log.Reports.Where(r => r.Holder != 0 && ids.Contains(r.Holder)).ToList();
             GUILayout.Label("ABOARD   /   " + cargo.Count + " unarchived");
             foreach (var r in cargo) GUILayout.Label("#" + r.Holder + "   " + r.Title);
-            if (cargo.Any(r => r.Holder != carrier.flightID) && !v.packed && v.IsControllable && Time.timeScale > 0 &&
+            if (cargo.Any(r => r.Holder != carrier.flightID) && Scenario.CanOperate(v) &&
                 GUILayout.Button("Move all sealed reports and cores to #" + carrier.flightID))
             {
                 log.Transfer(ids, carrier.flightID);
                 state.Message = "Cargo moved. Keep the selected part through reentry.";
             }
             GUILayout.Label("Survey data uploads on contact. Bring cores home in their carrier. When docked, move cargo to the returning pod before staging.");
-            if (!v.packed && v.IsControllable && Time.timeScale > 0 && Scenario.ResearchMode) DrawInstruments(v);
+            if (Scenario.CanOperate(v) && Scenario.ResearchMode) DrawInstruments(v);
         }
 
         private static void DrawInstruments(Vessel v)
@@ -214,10 +244,10 @@ namespace Farbound
                 GUILayout.Label(name + (state.Log.Known(f.Body, kind, 0, biome) ? " archived" : " stored in this carrier"));
             else
             {
-                var report = new FieldReport { Region = f.Region, Kind = kind };
+                var report = new FieldReport { Region = f.Region, Kind = kind, AwardBonus = state.Log.Bonus(kind, f.Region) };
                 string reward = Scenario.ResearchMode ? "   /   " + (report.Value * Scenario.Multiplier).ToString("0.##") + " science" : "";
                 if (GUILayout.Button("Collect " + name.ToLowerInvariant() + "   /   " +
-                    (core ? Expedition.CorePower : Expedition.SurveyPower) + " EC" + reward))
+                    state.Log.Power(kind) + " EC" + reward))
                     state.Collect(v, carrier, core);
             }
         }
@@ -260,11 +290,11 @@ namespace Farbound
                     "Land or splash within " + (site.Range / 1000).ToString("0") + " km of the coordinates.");
                 if (carrier == null) GUILayout.Label("Open Field lab on arrival to investigate.");
                 else if (log.Known(site.Body, Study.Site, carrier.flightID)) GUILayout.Label("Investigation stored on this carrier.");
-                else if (site.Contains(f) && v.IsControllable && !v.packed && Time.timeScale > 0)
+                else if (site.Contains(f) && Scenario.CanOperate(v))
                 {
-                    var report = new FieldReport { Region = f.Region, Kind = Study.Site };
+                    var report = new FieldReport { Region = f.Region, Kind = Study.Site, AwardBonus = log.Bonus(Study.Site, f.Region) };
                     string reward = Scenario.ResearchMode ? "   /   " + (report.Value * Scenario.Multiplier).ToString("0.##") + " science" : "";
-                    if (GUILayout.Button("Investigate site   /   " + Expedition.SitePower + " EC" + reward))
+                    if (GUILayout.Button("Investigate site   /   " + log.Power(Study.Site) + " EC" + reward))
                         state.Collect(v, carrier, false, true);
                 }
             }
@@ -282,7 +312,7 @@ namespace Farbound
             var body = bodies[index];
             if (body == null) return;
             target = body.bodyName;
-            if (v != null && body != v.mainBody && GUILayout.Button("Set " + target + " as flight target"))
+            if (v != null && LunaRelay.CanControl(v) && body != v.mainBody && GUILayout.Button("Set " + target + " as flight target"))
                 FlightGlobals.fetch.SetVesselTarget(body, true);
             if (v != null && body != v.mainBody && GUILayout.Button("Show current location")) target = v.mainBody.bodyName;
 
@@ -352,10 +382,10 @@ namespace Farbound
             "Start with a pod, parachute, heat shield and decoupler. Add a tank and matching engine below. Check that the engine fires first and the parachute opens last. A launch thrust-to-weight ratio above 1 lets you climb. Try 1.4 for room to steer.",
             "Fly up at first. As speed builds, tip east a few degrees and turn gradually toward the horizon. The yellow prograde marker shows your direction of motion. Ease off when apoapsis, the high point, is safely above the atmosphere.",
             "Coast toward apoapsis. Select Orbit on the navball and point prograde. Burn near the high point to lift periapsis, the low point. Stop once both ends clear the atmosphere. The estimate below assumes an instantaneous burn without drag.",
-            "Open Field lab and take an orbital mosaic. It uses 8 ElectricCharge. Watch for the archive message. Without a link, fly with the same carrier until a relay clears the horizon. Debrief to spend your results on research in Science or Career.",
+            "Open Field lab and take an orbital mosaic. Check the displayed ElectricCharge cost. Watch for the archive message. Without a link, fly with the same carrier until a relay clears the horizon. Debrief to spend your results on research in Science or Career.",
             "Set a moon as your target in Atlas. Match its orbital plane at a node, then place a prograde burn so your apoapsis touches its orbit. Slide the burn around your path until a close approach becomes an encounter. Brake near the moon's periapsis.",
             "Lower periapsis toward a broad plain. Use Surface mode on the navball and burn retrograde early enough to cancel sideways motion. Switch the altimeter to terrain. Reduce the last few metres to a walking pace and cut thrust at touchdown.",
-            "On dry ground away from home, spend 12 EC on a core. Dock with your return ship and move the cargo into the pod you plan to keep. Aim for a shallow entry and point the shield into the airflow. Wait for the archive message at home before recovery.",
+            "On dry ground away from home, collect a core. Dock with your return ship and move the cargo into the pod you plan to keep. Aim for a shallow entry and point the shield into the airflow. Wait for the archive message at home before recovery.",
             "Pick a planet in Atlas. Around the home star, gain orbital speed to reach an outer orbit or shed speed to reach an inner one. Adjust departure time for an encounter. Reserve fuel for braking and correct the approach well before arrival.",
             "Review the destination star and its planets in Atlas. Plan the acceleration and braking legs before launch. Protect the command module and its power source through staging. Beyond radio range, stored observations need a return mission."
         };
@@ -364,6 +394,7 @@ namespace Farbound
         {
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label("FIRST FLIGHT   /   Out and back");
+            StarterStack.Draw(log);
             if (log.Practice == PracticeStep.Off)
             {
                 GUILayout.Label("Launch a crewed pod, climb 1 km above the pad and land the same pod. Practice uses your actual flight.");
@@ -380,6 +411,9 @@ namespace Farbound
                 if (log.Practice == PracticeStep.Climb && v != null && Scenario.Carriers(v).Any(p => p.flightID == log.PracticePod))
                     GUILayout.Label("Height above launch   " + (v.altitude - log.PracticeStart).ToString("N0") + " / 1,000 m");
                 if (log.PracticePod > 0) GUILayout.Label("Tracking crew pod #" + log.PracticePod);
+                if (log.Practice == PracticeStep.Complete)
+                    GUILayout.Label("Once stopped on Kerbin, open the altimeter recovery menu. Recover Vessel returns crew and experiments.");
+                else GUILayout.Label("Missed a stage? When enabled, the pause menu can revert to launch or the editor. Reverting also rolls back this flight's results.");
                 if (GUILayout.Button(log.Practice == PracticeStep.Complete ? "Finish practice" : "Stop tracking this practice flight"))
                     log.SetPractice(false);
             }
@@ -397,6 +431,7 @@ namespace Farbound
             }
             int choice = Select(lesson, Lessons.Length, (lesson + 1) + " / " + Lessons.Length + "   " + Lessons[lesson]);
             if (choice != lesson) { lesson = choice; autoLesson = false; }
+            if (lesson == 2) FlightWorkshop.Orbit();
             GUILayout.Label(Advice[lesson]);
             if (v == null) return;
             var flight = Scenario.Read(v);

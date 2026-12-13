@@ -45,7 +45,7 @@ namespace Farbound
 
         internal static void Save(ConfigNode node, SettlementNetwork data)
         {
-            node.AddValue("format", 2);
+            node.AddValue("format", 3);
             Put(node, "clock", data.LastUT);
             Put(node, "days", data.Days);
             foreach (string key in data.Firsts) node.AddValue("first", key);
@@ -59,6 +59,24 @@ namespace Farbound
                 Put(n, "lat", s.Latitude);
                 Put(n, "lon", s.Longitude);
                 Put(n, "yield", s.Yield);
+                if (s.Mining != null)
+                {
+                    var m = n.AddNode("CIRCUIT");
+                    var run = s.Mining;
+                    m.AddValue("drill", run.Drill);
+                    m.AddValue("stage", run.Stage.ToString());
+                    m.AddValue("enabled", run.Enabled);
+                    Put(m,"started",run.Started);
+                    Put(m,"marked",run.Marked);
+                    Put(m,"lat",run.Latitude);
+                    Put(m,"lon",run.Longitude);
+                    Put(m,"baseline",run.Baseline);
+                    Put(m,"paid",run.DeliveredTrial);
+                    Put(m,"days",run.Interval);
+                    Put(m,"due",run.Due);
+                    Put(m,"trips",run.Trips);
+                }
+                if (s.Plan.HasModules) n.AddValue("district", s.Plan.Encode());
                 n.AddValue("residents", s.Residents);
                 n.AddValue("recruits", s.Recruits);
                 Put(n, "meals", s.Meals);
@@ -99,7 +117,8 @@ namespace Farbound
             };
             // Physical sections can detach. Preserve previously earned inventory and residents
             // up to the global limits, even when current capacities have dropped.
-            bool detachable = node.GetValue("format") == "2";
+            bool districts = node.GetValue("format") == "3";
+            bool detachable = districts || node.GetValue("format") == "2";
             foreach (string key in node.GetValues("first"))
                 if (!String.IsNullOrWhiteSpace(key)) data.Firsts.Add(key);
             foreach (ConfigNode n in node.GetNodes("SITE"))
@@ -121,11 +140,37 @@ namespace Farbound
                     if (s.CanBuild(f))
                         s.Buildings[i] = (int)Number(n, f.ToString(), 0, f == Facility.Shipyard ? 1 : 3);
                 }
+                if (districts) s.Plan = SitePlan.Decode(n.GetValue("district"), s.Orbital);
+                if (districts && !s.Orbital)
+                {
+                    foreach (var m in n.GetNodes("CIRCUIT"))
+                    {
+                        uint drill = Id(m,"drill");
+                        RunStage stage;
+                        if (drill == 0 || !Enum.TryParse(m.GetValue("stage"), out stage) ||
+                            !Enum.IsDefined(typeof(RunStage), stage)) continue;
+                        var run = new MiningLoop
+                        {
+                            Drill = drill, Stage = stage, Enabled = Flag(m,"enabled"),
+                            Started = Number(m,"started",0,1e16), Marked = Number(m,"marked",0,1e16),
+                            Latitude = Number(m,"lat",-90,90), Longitude = Number(m,"lon",-360,360),
+                            Baseline = Number(m,"baseline",0,1e9), DeliveredTrial = Number(m,"paid",0,MiningLoop.Load),
+                            Interval = (long)Number(m,"days",0,1e12), Due = (long)Number(m,"due",0,1e12),
+                            Trips = (long)Number(m,"trips",0,1e12)
+                        };
+                        if (stage != RunStage.Outbound && run.Marked < run.Started) continue;
+                        if (stage == RunStage.Service && (run.Interval < 1 || run.DeliveredTrial < MiningLoop.Load - 1e-7)) continue;
+                        s.Mining = run;
+                        break;
+                    }
+                }
+                int population = detachable ? 16 + 4 * s.Plan.Count(Block.Quarters) : s.Beds;
+                int stores = 4 + s.Plan.Count(Block.Silo);
                 for (int i = 0; i < s.Stocks.Length; i++)
-                    s.Stocks[i] = Number(n, ((Freight)i).ToString(), 0, detachable ? (i == 0 ? 480 : 4800) : s.Capacity((Freight)i));
-                s.Residents = (int)Number(n, "residents", 2, detachable ? 16 : s.Beds, 2);
-                s.Recruits = (int)Number(n, "recruits", 0, 16 - s.Residents);
-                s.Meals = Number(n, "meals", 0, (detachable ? 16 : s.Beds) * 12);
+                    s.Stocks[i] = Number(n, ((Freight)i).ToString(), 0, detachable ? (i == 0 ? 120 : 1200) * stores : s.Capacity((Freight)i));
+                s.Residents = (int)Number(n, "residents", 2, population, 2);
+                s.Recruits = (int)Number(n, "recruits", 0, population - s.Residents);
+                s.Meals = Number(n, "meals", 0, (population) * 12);
                 data.Sites.Add(s);
             }
             foreach (ConfigNode n in node.GetNodes("TRIAL"))

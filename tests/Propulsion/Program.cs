@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Farbound;
 
@@ -146,6 +147,70 @@ internal static class Program
         Check(!DriveMath.TryLead(Circular, t => Distant, Drive, 0, out plan), "zero cruise");
     }
 
+    private static void Pulses()
+    {
+        string config = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cadence.cfg"));
+        foreach (string key in new[] { "@name = FBCadence", "@name = FBPulseVault", "name = FarboundPulseCell",
+                                       "density = 0.002", "name = FarboundPulseDrive", "maxAmount = 1600",
+                                       "!MODULE[ModuleEngines*],* {}" })
+            Check(config.Contains(key), "Cadence configuration " + key);
+        PulseProfile first = new PulseProfile(25, 1601, 2, true);
+        PulseProfile fast = new PulseProfile(25, 1601, 2, false);
+        var stock = new List<double> { 0.5, 1.75, 3.25 };
+        Check(!PulseMath.Withdraw(stock, 5) && stock[1] == 1.75 && stock[2] == 3.25,
+            "no fractional pooling and no partial debit");
+        Check(PulseMath.Withdraw(stock, 3) && stock[0] == 0.5 && stock[1] == 0.75 && stock[2] == 1.25,
+            "whole-cell debit in vault order");
+        Check(PulseMath.Withdraw(stock, 1) && !PulseMath.Withdraw(stock, 1) && stock[2] == 0.25,
+            "last usable cell");
+        foreach (double invalid in new[] { double.NaN, double.PositiveInfinity, -0.1, 1e20 })
+        {
+            var bad = new List<double> { 3, invalid };
+            Check(!PulseMath.Withdraw(bad, 2) && bad[0] == 3, "invalid reserve");
+        }
+        Check(first.Available == 800 && first.Ready, "complete synchronized pairs");
+        Check(first.Interval == 32 && fast.Interval == 12 && first.DeltaV(1) > fast.DeltaV(1),
+              "rhythm changes cost per m/s");
+        Near(first.Cost(800), 3.2, 1e-12, "full vault mass");
+        Near(first.DeltaV(1), 1500000 * Math.Log(25 / 24.996), 1e-8, "first pulse costs two cells");
+        Check(!new PulseProfile(25, 1, 2, true).Ready, "too few cells");
+        Check(!new PulseProfile(25, 1, 0, true).Ready, "no drives on standby");
+        Check(!new PulseProfile(0.1, 50, 1, true).Ready, "no dry mass");
+        Check(first.Within(double.NaN) == 0 && first.Within(first.DeltaV(1) - 0.01) == 0, "sub-beat limit");
+        Check(first.Within(first.DeltaV(347)) == 347 && first.Within(first.DeltaV(347) - 0.01) == 346,
+              "bounded integer budget");
+        Check(first.Within(1e12) == first.Available, "budget capped at actual cells");
+        PulseStep waiting, a, b, all;
+        Check(PulseMath.Advance(Distant, first, 1, 0, 1e14, DriveHeading.Prograde,
+            30, 32, 4, out waiting) == null && waiting.Beats == 0 && waiting.Cells == 0 &&
+            waiting.Next == 2 && waiting.Burn.Fuel == 0, "no partial cell before deadline");
+        Check(PulseMath.Advance(Distant, first, 1, 0, 1e14, DriveHeading.Prograde,
+            32, 32, 4, out a) == null && a.Beats == 1 && a.Cells == 2 && a.Next == 32, "exact deadline");
+        Near(a.Burn.State.Position.Y, 3200000, 1e-6, "coast before impulse");
+        Near(a.Burn.State.Velocity.Y, 100000 + first.DeltaV(1), 1e-8, "discrete speed change");
+        Check(PulseMath.Advance(Distant, first, 1, 0, 1e14, DriveHeading.Prograde,
+            195, 32, 4, out all) == null && all.Beats == 4 && all.Cells == 8 && all.Next == 0,
+            "multiple pulses and final shutdown in one tick");
+        PulseProfile lighter = new PulseProfile(25 - a.Burn.Fuel, 1601 - a.Cells, 2, true);
+        Check(PulseMath.Advance(a.Burn.State, lighter, 1, 0, 1e14, DriveHeading.Prograde,
+            163, a.Next, 3, out b) == null && b.Beats == 3, "resume after first impulse");
+        Near(all.Burn.Fuel, a.Burn.Fuel + b.Burn.Fuel, 1e-12, "fuel partition");
+        Near(all.Burn.DeltaV, a.Burn.DeltaV + b.Burn.DeltaV, 1e-7, "delta-v partition");
+        Near((all.Burn.State.Position - b.Burn.State.Position).Magnitude, 0, 1e-6, "event partition");
+        Check(PulseMath.Advance(Circular, fast, MuKerbin, 700000, 1e9, DriveHeading.Prograde,
+            25, 12, 7, out a) == null && a.Beats == 2 && a.Next == 11 && a.Cells == 4, "carry overshoot");
+        RailState slow = new RailState(Distant.Position, Ahead * 350);
+        Check(PulseMath.Advance(slow, first, 1, 0, 1e14, DriveHeading.Retrograde,
+            64, 32, 2, out a) != null && a.Cells == 0, "unsafe second pulse rejects entire tick");
+        Check(PulseMath.Advance(Circular, first, MuKerbin, 700000, 1e9, DriveHeading.Prograde,
+            32, 32, 801, out a) != null && a.Cells == 0, "no partial train for shortage");
+        foreach (double bad in new[] { 0, -1, 32.1, double.NaN })
+            Check(PulseMath.Advance(Circular, first, MuKerbin, 700000, 1e9, DriveHeading.Normal,
+                32, bad, 1, out a) != null && a.Cells == 0, "invalid countdown");
+        Check(PulseMath.Advance(Circular, first, MuKerbin, 700000, 1e9, DriveHeading.Inertial,
+            32, 32, 1, out a) != null && a.Cells == 0, "unsupported axis");
+    }
+
     public static void Main()
     {
         string config = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Drives.cfg"));
@@ -157,6 +222,7 @@ internal static class Program
         WarpedOrbit();
         Boundaries();
         Navigation();
+        Pulses();
         Console.WriteLine("Propulsion: " + count + " checks passed.");
     }
 }

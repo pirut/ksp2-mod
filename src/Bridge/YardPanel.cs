@@ -102,6 +102,7 @@ namespace Farbound
         private static int chosen, bearing, subpage;
         private static readonly string[] Modes = { "Fabrication", "Base assembly" };
         private static string message = "", confirm;
+        private static readonly string[] PadDirections = { "N", "E", "S", "W", "Colony pad" };
         private static readonly string[] Directions = { "North", "East", "South", "West" };
         public static string Status()
         {
@@ -195,14 +196,23 @@ namespace Farbound
             if (account.Banked < plan.Price && offer == 0) GUILayout.Label("Deliver or produce more kits. Each tonne of wet mass consumes 10 kits.");
             if (now < account.Finish) GUILayout.Label("Ready in " + Math.Ceiling(account.Finish - now).ToString("N0") + " s   /   90 s per kit");
             if (!account.Ready(plan.Price, now)) return;
-            if (v.Landed)
+            var site = SettlementServices.GetSite(id);
+            bool pad = v.Landed && site != null && site.Plan.Port >= 0;
+            if (pad)
             {
+                GUILayout.Label("Colony pad   /   " + SitePlan.Apron + " m from HQ at " + site.Plan.Heading.ToString("0.0") + "°");
+                bearing = GUILayout.Toolbar(bearing, PadDirections);
+            }
+            else if (v.Landed)
+            {
+                if (bearing >= Directions.Length) bearing = 0;
                 GUILayout.Label("Release direction from the active vessel");
                 bearing = GUILayout.Toolbar(bearing, Directions);
             }
             else GUILayout.Label("Release ahead of the active vessel on the same orbit.");
             GUILayout.Label("Preview build. Quicksave first and check for clear, level ground or an empty approach.");
-            var key = id + "-" + v.id + "-" + chosen + "-" + bearing;
+            var launchSite = pad && bearing == 4 ? site : null;
+            var key = id + "-" + v.id + "-" + chosen + "-" + bearing + "-" + (launchSite == null ? -1 : launchSite.Plan.Port);
             if (!GUILayout.Button(confirm == key ? "Confirm release and spend " + plan.Price + " kits" : "Prepare release")) return;
             if (confirm != key) { confirm = key; return; }
             confirm = null;
@@ -210,7 +220,7 @@ namespace Farbound
             {
                 if (!SettlementServices.TryGetSite(v, out string active, out _, out _) || active != id)
                     throw new InvalidOperationException("Move back into yard range.");
-                bool built = account.Release(plan.Price, now, () => YardLaunch.Build(plan, v, bearing * 90));
+                bool built = account.Release(plan.Price, now, () => YardLaunch.Build(plan, v, bearing * 90, launchSite));
                 message = built ? plan.Title + " released. Switch vessels to take command." : "Release failed. Fabricated kits retained.";
             }
             catch (Exception ex)

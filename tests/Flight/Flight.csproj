@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Flight/FlightGuidance.cs" Link="FlightGuidance.cs" />
+    <Compile Include="../../src/Flight/SystemsPlan.cs" Link="SystemsPlan.cs" />
+    <Compile Include="../../src/Flight/VesselSystems.cs" Link="VesselSystems.cs" />
     <Compile Include="../../src/Propulsion/DriveMath.cs" Link="DriveMath.cs" />
   </ItemGroup>
 </Project>

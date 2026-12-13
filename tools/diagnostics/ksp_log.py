@@ -6,16 +6,17 @@ import json
 from pathlib import Path
 import re
 
-PARTS = set("""farboundSparWing FarboundHearth FarboundCourier FBKite FBTern FBVault3 FBVault16
+PARTS = set("""farboundSparControl farboundSparTail FBCadence FBPulseVault
+farboundSparWing FarboundHearth FarboundCourier FBKite FBTern FBVault3 FBVault16
 FBRook FBHydrogen16 FBHydrogen72 FBSieve FBBloom FBQuartz FBPrism FBCoda FBLeaf FBGrove
 FBDuplex FBClimb FBIngot FBWisp FBQuarters FBServiceDrum FBGenerator FBHarvester
 FBAssembly FBSpine FBPier FBMooring FBArc""".split())
 RESOURCES = set("""FarboundKits FarboundManifest FarboundPellets FarboundHydrogen
-FarboundMethane FarboundHelium FarboundMetal FarboundCartridge""".split())
+FarboundMethane FarboundHelium FarboundMetal FarboundCartridge FarboundPulseCell""".split())
 INSTRUMENTS = set("fbDaybreak fbSounding fbKnock fbLoom fbStrainer fbFirefly fbPatina fbHarp fbRuler".split())
 EXPERIMENTS = set("""fbRadiantFlux fbWaveTrain fbEchoDelay fbGravityRipple fbAerosols
 fbDustTrail fbWeathering fbPlasmaNoise fbParallax""".split())
-WORLDS = set("Oriven Silex Nerine Spindle Caldris Orisca Pelago Ravel Kest".split())
+WORLDS = set("Oriven Silex Nerine Spindle Caldris Orisca Pelago Ravel Kest Ferrune Mysa Tirin Cairndel".split())
 MODS = {"ModuleManager", "Kopernicus", "EVEManager", "LmpClient", "Kerbalism"}
 SCENES = {"SPACECENTER", "EDITOR", "FLIGHT"}
 MARKER = re.compile(r"^\s*(?:\[LOG(?:\s+[^\]]*)?\]\s*)?\[FarboundSmoke\]\s+(.*?)\s*$")

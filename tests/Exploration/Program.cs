@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Farbound;
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
     private static void Check(bool condition, string message)
@@ -129,8 +129,8 @@ internal static class Program
         range = new SitePosition(90, 30).Distance(90, -90, 600000, out bearing);
         Check(range < 1e-7 && double.IsNaN(bearing), "Pole with equivalent longitudes");
         Check(double.IsNaN(new SitePosition(0, 0).Distance(0, 0, 0, out bearing)), "No range from invalid radius");
-        Check(FieldSite.Catalog.Length == 13 && FieldSite.Catalog.Count(s => s.Geological) == 6 &&
-            FieldSite.Catalog.Select(s => s.Body).Distinct().Count() == 13, "Seven stock and six optional sites");
+        Check(FieldSite.Catalog.Length == 17 && FieldSite.Catalog.Count(s => s.Geological) == 10 &&
+            FieldSite.Catalog.Select(s => s.Body).Distinct().Count() == 17, "Seven stock and ten optional sites");
         Check(FieldSite.For("Unknown system") == null, "Unknown worlds remain playable");
 
         var test = FieldSite.For("Nerine");
@@ -170,6 +170,9 @@ internal static class Program
 
     static void Main()
     {
+        FlightExercises();
+        Sky();
+        Research();
         FieldSites();
         LandingTrainer();
         FlightSchool();
@@ -338,12 +341,14 @@ internal static class Program
         Check(!log.Has("instruments") && log.Progress("instruments").Contains("3 / 4"), "Unique experiment IDs survive reload");
         log.StockScienceReceived(1, "pressureScan@Outer");
         Check(log.Has("instruments"), "Four distinct stock experiments");
-        Check(Expedition.Goals.Count(g => g.Track == Track.Challenge) == 30 &&
+        Operations(log);
+        Check(Expedition.Goals.Count(g => g.Track == Track.Operations) == 8 &&
+            Expedition.Goals.Count(g => g.Track == Track.Challenge) == 30 &&
             Expedition.Goals.Count(g => g.Track == Track.Expedition) == 11 &&
             Expedition.Goals.Count(g => g.Track == Track.Interstellar) == 4, "Mission inventory");
         log.Debrief(value => paid += value);
         Check(log.PendingScience == 0 && log.Count == Expedition.Goals.Length, "All goals reachable");
-        Check(paid == Expedition.Goals.Sum(g => g.Value) + log.Reports.Sum(r => r.Value), "Exact science total");
+        Check(paid == Expedition.Goals.Sum(g => g.Value) + log.Reports.Sum(r => r.Value) + 10, "Exact science total");
         log = Expedition.Restore(log.Save().Concat(new[] { "", "2|goal|x", "1|pending|-9", "1|report|X|Y|32|a", "1|goal|unknown" }));
         log.Debrief(_ => throw new Exception("Already paid"));
         Check(log.PendingScience == 0 && log.Count == Expedition.Goals.Length, "Unknown and malformed rows ignored");

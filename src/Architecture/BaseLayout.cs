@@ -20,6 +20,26 @@ namespace Farbound
         internal int Available => Reactors * PerBus;
         internal int Sections => Installed[0] + Installed[1] + Installed[2] + Installed[3] + Installed[4] + Installed[5] + Arcs;
 
+        // An add-on can contribute one ordinary service or generator per physical part.
+        // Native sections always take precedence. Duplicate third-party mappings are
+        // disabled to keep order and total power deterministic across players.
+        private static readonly Dictionary<string,int> extra = new Dictionary<string,int>(StringComparer.Ordinal);
+        internal static void ClearSections() { extra.Clear(); }
+        internal static bool Define(string name, string service)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Trim() != name) return false;
+            int role = service == "Generator" ? Facilities.Length : Array.IndexOf(Facilities, service);
+            if (role < 0) return false;
+            switch (name)
+            {
+                case "FarboundHearth": case "FBQuarters": case "FBHarvester": case "FBAssembly":
+                case "FBGenerator": case "FBSpine": case Foot: case "FBMooring": case Arc: case Bay: return false;
+            }
+            if (extra.ContainsKey(name)) { extra[name] = -1; return false; }
+            extra.Add(name, role);
+            return true;
+        }
+
         internal void Add(string part, string assignment)
         {
             switch (part)
@@ -41,6 +61,14 @@ namespace Farbound
                     if (assignment == "Foundry") Installed[3]++;
                     else if (assignment == "Depot") Installed[4]++;
                     else Installed[1]++;
+                    break;
+                default:
+                    int index;
+                    if (part != null && extra.TryGetValue(part, out index) && index >= 0)
+                    {
+                        if (index == Facilities.Length) Reactors++;
+                        else Installed[index]++;
+                    }
                     break;
             }
         }

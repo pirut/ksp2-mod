@@ -12,6 +12,12 @@ A shipyard turns a colony's construction kits into a fresh vessel. It can fabric
 
 In career and science modes, research and purchase requirements still apply. Under Luna, the settlement manager handles release. Use the same parts and patches as when you filed the design. Missing parts, mass changes and invalid connections can require refiling. Remove a filed copy in the editor to free its slot.
 
+## Set a permanent launch direction
+
+At a surface site, open **Colonies → Plan**. Select **Pad** and click a tile on the side of HQ you want to launch from. Connect it to HQ, then build. The tower marks a bearing from the original colony location. A circle of ground markings indicates the release area 165 m from the center. Choose **Colony pad** in **Shipyard** to use that fixed position even when the active ship moves. Cardinal buttons still use the current vessel. The pad is a marked patch of terrain. It cannot flatten a slope or support a vehicle in midair.
+
+Choose clear ground and a ship with a bounding diagonal of at most 60 m for that pad. For larger craft, choose a free direction. To relocate the pad, erase its control and place another in the same draft. Recheck the new direction before confirming a release. In orbit, **Dock** unlocks the same fabrication service, with an orbital release ahead of the active craft.
+
 ## Limits and checks
 
 The first version assembles an entire connected craft. It supports up to 1,200 parts and an 800 m bounding diagonal. Practical limits depend on the machine. Checks sample terrain, ocean level and vessel positions. They cannot guarantee clearance from terrain detail, scenery, deployed mechanisms or every collider. Position, orientation, staging, control, save persistence and interactions with third-party modules need live testing.

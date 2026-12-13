@@ -7,6 +7,9 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Bridge/SiteInfo.cs" Link="SiteInfo.cs" />
+    <Compile Include="../../src/Settlements/MiningLoop.cs" Link="MiningLoop.cs" />
+    <Compile Include="../../src/Settlements/SitePlan.cs" Link="SitePlan.cs" />
     <Compile Include="../../src/Settlements/SettlementNetwork.cs" Link="SettlementNetwork.cs" />
     <Compile Include="../../src/Settlements/SettlementSave.cs" Link="SettlementSave.cs" />
   </ItemGroup>

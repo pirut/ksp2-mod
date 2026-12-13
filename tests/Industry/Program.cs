@@ -162,7 +162,7 @@ internal static class Program
         var densities = new Dictionary<string, double> {
             ["Ore"] = .01, ["Oxidizer"] = .005, ["MonoPropellant"] = .004, ["XenonGas"] = .0001,
             [P.Methane] = .00042, [P.Hydrogen] = .000071, [P.Helium] = .001, [P.Dense] = .001,
-            [P.Pellets] = .001, [P.Kits] = .1, [P.Cells] = .005 };
+            [P.Pellets] = .001, [P.Kits] = .1, [P.Cells] = .005, [P.Pulse] = .002 };
         foreach (P[] options in P.Catalog.Values)
             foreach (P recipe in options)
             {
@@ -176,7 +176,7 @@ internal static class Program
             var grid = Grid("FBPrism", 1, rng.NextDouble() * 5000);
             grid.Add(new IndustrialUnit("FBBloom", rng.Next(1, 5), rng.NextDouble() * 5000, 0));
             grid.Add(new IndustrialUnit("FBCoda", rng.Next(1, 3), rng.NextDouble() * 5000, 0));
-            grid.Add(new IndustrialUnit("FBQuartz", rng.Next(1, 3), rng.NextDouble() * 5000, 0));
+            grid.Add(new IndustrialUnit("FBQuartz", rng.Next(1, 4), rng.NextDouble() * 5000, 0));
             foreach (string name in densities.Keys) grid.Get(name).Add(rng.NextDouble() * 50, 50);
             grid.Get(P.Charge).Add(rng.NextDouble() * 100, 100);
             grid.Advance(rng.NextDouble() * 3000);
@@ -199,6 +199,25 @@ internal static class Program
         Conditions();
         Power();
         ClocksAndTanks();
+        var hold = new IndustrialGrid.Store();
+        var reserve = hold.Link(25, 100, -10);
+        var first = hold.Link(50, 100, 10);
+        var other = hold.Link(100, 200, 10);
+        hold.Stock = 100;
+        hold.Allocate();
+        Near(reserve.Distribute(25,100),25,"Reserve preserved");
+        Near(first.Distribute(50,100),25,"Highest priority drawn");
+        Near(other.Distribute(100,200),50,"Shared draw");
+        hold.Stock = 5;
+        hold.Allocate();
+        Near(reserve.Distribute(25,100),5,"Reserve last");
+        hold.Stock = 235;
+        hold.Allocate();
+        Near(reserve.Distribute(25,100),85,"Reserve filled first");
+        Near(first.Distribute(50,100),50,"No net loss on fill");
+        hold.Stock = 400;
+        hold.Allocate();
+        Near(reserve.Distribute(25,100)+first.Distribute(50,100)+other.Distribute(100,200),400,"All full");
         Audit();
         Console.WriteLine("Industry passed. {0} checks including 300 mixed-grid runs.", count);
     }

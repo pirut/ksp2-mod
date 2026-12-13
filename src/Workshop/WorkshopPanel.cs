@@ -15,6 +15,7 @@ namespace Farbound
         private static int page, scope = 1, brush = 0x41B6A6;
         private static Part wing, paint;
         private static WingPlan draft;
+        private static bool pitch, yaw, roll, stripe;
         private static string note, payload = "0", goal = "3400";
         private static bool vacuum = true;
         private static readonly List<PayloadStage> stages = new List<PayloadStage>();
@@ -26,10 +27,14 @@ namespace Farbound
             internal int Parts;
             internal float Mass;
             internal ConfigNode Design;
+            internal string Root;
+            internal bool Stack, Surface, Command;
+            internal PreviewMap Map;
         }
 
         public static string Status()
         {
+            if (HighLogic.LoadedSceneIsFlight) return "Live stage performance";
             if (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch == null) return "Open in the VAB or SPH";
             ShipConstruct ship = EditorLogic.fetch.ship;
             if (ship == null || ship.Count == 0) return "Ready to build";
@@ -44,10 +49,13 @@ namespace Farbound
             session = EditorLogic.fetch;
             cards.Clear();
             ResetTrip();
+            ResetEnvironment();
+            ResetBench();
             saves = null;
             workspace = "Expedition";
             wing = paint = null;
             draft = null;
+            stripe = false;
             note = null;
             scope = 1;
             payload = "0";
@@ -79,6 +87,11 @@ namespace Farbound
 
         public static void Draw()
         {
+            if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel != null)
+            {
+                LiveStages(FlightGlobals.ActiveVessel);
+                return;
+            }
             if (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch == null)
             {
                 GUILayout.Label("Open the Workshop in the VAB or spaceplane hangar to size a payload, shape a wing or paint a craft.");
@@ -121,23 +134,7 @@ namespace Farbound
                 GUILayout.Label("Waiting for KSP's stage simulation. Check that the craft has a staged engine.");
                 return;
             }
-            if (Event.current.type == EventType.Layout)
-            {
-                stages.Clear();
-                foreach (DeltaVStageInfo item in dv.OperatingStageInfo)
-                {
-                    if (item == null || (item.deltaVinVac <= 0 && item.deltaVatASL <= 0)) continue;
-                    var stage = new PayloadStage(item.stage, item.startMass, item.endMass,
-                        item.deltaVinVac, item.deltaVatASL, item.TWRASL, item.stageBurnTime);
-                    if (stage.Valid) stages.Add(stage);
-                }
-                stages.Sort((a, b) => b.Number.CompareTo(a.Number));
-            }
-            if (stages.Count == 0)
-            {
-                GUILayout.Label("No powered stages with usable mass data. Check fuel, engine mode and staging.");
-                return;
-            }
+            if (!Analyze(dv)) return;
             GUILayout.Label("How much extra mass can the launcher carry?");
             GUILayout.BeginHorizontal();
             GUILayout.Label("Add tonnes");
@@ -147,7 +144,6 @@ namespace Farbound
             GUI.SetNextControlName("FarboundInputGoal");
             goal = GUILayout.TextField(goal, 12, GUILayout.Width(95));
             GUILayout.EndHorizontal();
-            vacuum = GUILayout.Toolbar(vacuum ? 0 : 1, new[] { "Vacuum", "Sea level" }) == 0;
             double extra, target;
             if (!Number(payload, out extra) || !Number(goal, out target) || target <= 0)
             {
@@ -155,7 +151,12 @@ namespace Farbound
                 return;
             }
             double stock = vacuum ? dv.TotalDeltaVVac : dv.TotalDeltaVASL;
-            if (Math.Abs(PayloadStage.Total(stages, 0, vacuum) - stock) > Math.Max(1, stock * .005))
+            if (unknownStages.Count > 0)
+            {
+                StageTable(extra);
+                return;
+            }
+            if (!local && Math.Abs(PayloadStage.Total(stages, 0, vacuum) - stock) > Math.Max(1, stock * .005))
             {
                 GUILayout.Label("Stage totals disagree with KSP. Showing stock total only.");
                 GUILayout.Label(stock.ToString("N0") + " m/s");
@@ -166,14 +167,9 @@ namespace Farbound
             GUILayout.Label(string.Format("{0:N0} m/s with payload    {1:+#,##0;-#,##0;0} m/s margin", delta, delta - target));
             GUILayout.Label(limit.HasValue ? "Payload at goal   " + limit.Value.ToString("N2") + " t"
                 : "The current craft falls short even without added mass.");
-            GUILayout.BeginVertical(GUI.skin.box);
-            Row("Stage", "m/s", "ASL TWR", "Burn (s)");
-            foreach (PayloadStage stage in stages)
-                Row(stage.Number.ToString(), stage.DeltaV(extra, vacuum).ToString("N0"),
-                    stage.Twr(extra).ToString("N2"), stage.Seconds.ToString("N1"));
-            GUILayout.EndVertical();
+            StageTable(extra);
             if (stages[0].Twr(extra) < 1)
-                GUILayout.Label("First powered stage has less thrust than weight at sea level. Check vertical liftoff.");
+                GUILayout.Label("First stage has less thrust than weight " + (local ? "here." : "at sea level.") + " Check vertical liftoff.");
             GUILayout.Label("Estimate only. Added payload stays aboard through every stage. The limit ignores drag, gravity losses and minimum thrust.");
         }
 
@@ -227,7 +223,7 @@ namespace Farbound
             Part selected = Pick<FarboundWing>(ship, wing);
             if (selected == null)
             {
-                GUILayout.Label("Add an SP-4 Spar from Aerodynamics. Right-click the part and choose Shape wing in Workshop.");
+                GUILayout.Label("Add a Spar wing, elevon or stabilator from Aerodynamics. Right-click the part and choose Shape wing in Workshop.");
                 return;
             }
             FarboundWing module = selected.FindModuleImplementing<FarboundWing>();
@@ -236,29 +232,56 @@ namespace Farbound
                 GUILayout.Label("The wing's stock frame or lifting surface is unavailable. Check the KSP log.");
                 return;
             }
-            if (selected != wing || draft == null) draft = module.Plan;
+            if (selected != wing || draft == null) ResetShape(module);
             wing = selected;
+            SparRole kind = module.Role;
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Trainer")) draft = new WingPlan(4, 2.5f, 1, 1.5f, .2f);
-            if (GUILayout.Button("Glider")) draft = new WingPlan(9, 2, .75f, .5f, .16f);
-            if (GUILayout.Button("Delta")) draft = new WingPlan(4, 6, .5f, 2.75f, .27f);
-            if (GUILayout.Button("Revert draft")) draft = module.Plan;
+            if (kind == SparRole.Wing)
+            {
+                if (GUILayout.Button("Trainer")) draft = new WingPlan(4, 2.5f, 1, 1.5f, .2f);
+                if (GUILayout.Button("Glider")) draft = new WingPlan(9, 2, .75f, .5f, .16f);
+                if (GUILayout.Button("Delta")) draft = new WingPlan(4, 6, .5f, 2.75f, .27f);
+            }
+            else if (kind == SparRole.Flap)
+            {
+                if (GUILayout.Button("Elevon")) SetControls(new WingPlan(2, .9f, .5f, 0, .1f, kind), true, false, true);
+                if (GUILayout.Button("Aileron")) SetControls(new WingPlan(3, .55f, .4f, 0, .08f, kind), false, false, true);
+                if (GUILayout.Button("Flap")) SetControls(new WingPlan(2, .75f, .75f, 0, .1f, kind), false, false, false);
+            }
+            else
+            {
+                if (GUILayout.Button("Stabilator")) SetControls(new WingPlan(2.5f, 2, .8f, .8f, .16f, kind), true, false, false);
+                if (GUILayout.Button("Rudder")) SetControls(new WingPlan(2, 2.5f, 1, 1, .16f, kind), false, true, false);
+                if (GUILayout.Button("Canard")) SetControls(new WingPlan(1.5f, 1.5f, .5f, .5f, .12f, kind), true, false, true);
+            }
+            if (GUILayout.Button("Revert draft")) ResetShape(module);
             GUILayout.EndHorizontal();
             draft = new WingPlan(
                 Slider("Span", draft.Span, WingPlan.MinSpan, WingPlan.MaxSpan, .05f, " m"),
                 Slider("Root chord", draft.Root, WingPlan.MinRoot, WingPlan.MaxRoot, .05f, " m"),
                 Slider("Tip chord", draft.Tip, WingPlan.MinTip, WingPlan.MaxTip, .05f, " m"),
-                Slider("Setback", draft.Setback, WingPlan.MinSetback, WingPlan.MaxSetback, .05f, " m"),
-                Slider("Thickness", draft.Depth, WingPlan.MinDepth, WingPlan.MaxDepth, .01f, " m"));
+                kind == SparRole.Flap ? 0 : Slider("Setback", draft.Setback, WingPlan.MinSetback, WingPlan.MaxSetback, .05f, " m"),
+                Slider("Thickness", draft.Depth, WingPlan.MinDepth, WingPlan.MaxDepth, .01f, " m"), kind);
+            if (module.Control != null)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Steer");
+                pitch = GUILayout.Toggle(pitch, "Pitch");
+                yaw = GUILayout.Toggle(yaw, "Yaw");
+                roll = GUILayout.Toggle(roll, "Roll");
+                GUILayout.EndHorizontal();
+                GUILayout.Label(!pitch && !yaw && !roll ? "Deploy only. Bind Deploy in KSP's action groups."
+                    : "Set authority and deployment in the part's right-click menu.");
+            }
             PlanView(draft);
-            GUILayout.Label(string.Format("Per wing    {0:N2} m²    {1:N2} lift    {2:N3} t    {3:N0} funds",
+            GUILayout.Label(string.Format("Per part    {0:N2} m²    {1:N2} lift    {2:N3} t    {3:N0} funds",
                 draft.Area, draft.Lift, draft.Mass, draft.Cost));
             var set = new List<FarboundWing> { module };
             foreach (Part p in wing.symmetryCounterparts)
             {
                 if (p == null || !ship.Contains(p)) continue;
                 FarboundWing image = p.FindModuleImplementing<FarboundWing>();
-                if (image == null || !image.Ready)
+                if (image == null || !image.Ready || image.Role != kind)
                 {
                     GUILayout.Label("Finish placing the symmetry set before applying changes.");
                     return;
@@ -271,12 +294,34 @@ namespace Farbound
                     GUILayout.Label("Mounted parts keep their positions. Check their fit after resizing.");
                     break;
                 }
-            if (GUILayout.Button("Apply shape to " + set.Count + (set.Count == 1 ? " wing" : " wings")))
+            if (GUILayout.Button("Apply to " + set.Count + (set.Count == 1 ? " surface" : " surfaces")))
             {
-                foreach (FarboundWing item in set) item.Apply(draft);
+                foreach (FarboundWing item in set)
+                {
+                    item.Apply(draft);
+                    if (item.Control == null) continue;
+                    item.Control.ignorePitch = !pitch;
+                    item.Control.ignoreYaw = !yaw;
+                    item.Control.ignoreRoll = !roll;
+                }
                 RecordChange(ship);
                 note = "Shape applied. Check the center of lift against the center of mass.";
             }
+        }
+
+        private static void SetControls(WingPlan shape, bool p, bool y, bool r)
+        {
+            draft = shape;
+            pitch = p;
+            yaw = y;
+            roll = r;
+        }
+
+        private static void ResetShape(FarboundWing module)
+        {
+            ModuleControlSurface c = module.Control;
+            if (c == null) draft = module.Plan;
+            else SetControls(module.Plan, !c.ignorePitch, !c.ignoreYaw, !c.ignoreRoll);
         }
 
         private static void PlanView(WingPlan shape)
@@ -301,14 +346,20 @@ namespace Farbound
                 GUI.DrawTexture(new Rect(left + step * i, zero + station * shape.Setback * scale - height / 2,
                     step + 1, height), Texture2D.whiteTexture);
             }
+            if (shape.Role != SparRole.Wing)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(left, zero + shape.OriginY * scale - 1, shape.Span * scale, 2), Texture2D.whiteTexture);
+            }
             GUI.color = new Color(1, .65f, .25f);
-            GUI.DrawTexture(new Rect(left - shape.CenterX * scale - 3, zero - shape.CenterY * scale - 3,
+            GUI.DrawTexture(new Rect(left + (shape.OriginX - shape.CenterX) * scale - 3, zero + (shape.OriginY - shape.CenterY) * scale - 3,
                 6, 6), Texture2D.whiteTexture);
             GUI.color = prior;
         }
 
         private static void Paint(ShipConstruct ship)
         {
+            Identity(ship);
             paint = Pick<FarboundFinish>(ship, paint);
             if (paint == null)
             {
@@ -316,6 +367,8 @@ namespace Farbound
                 return;
             }
             GUILayout.Label("Right-click a part and choose Paint in Workshop to select it directly.");
+            FarboundWing selected = paint.FindModuleImplementing<FarboundWing>();
+            stripe = selected != null && GUILayout.Toolbar(stripe ? 1 : 0, new[] { "Body", "Spar stripes" }) == 1;
             GUILayout.BeginHorizontal();
             Color old = GUI.color;
             foreach (int rgb in Palette)
@@ -341,7 +394,7 @@ namespace Farbound
             GUI.color = old;
             if (GUILayout.Button("Sample selected"))
             {
-                int current = paint.FindModuleImplementing<FarboundFinish>().tint;
+                int current = stripe ? selected.accent : paint.FindModuleImplementing<FarboundFinish>().tint;
                 brush = current < 0 ? 0xFFFFFF : current;
             }
             GUILayout.EndHorizontal();
@@ -358,59 +411,18 @@ namespace Farbound
                 if (target != paint && !(scope == 1 && paint.symmetryCounterparts.Contains(target))
                     && !(scope == 2 && paint.partInfo == target.partInfo) && scope != 3) continue;
                 FarboundFinish coat = target.FindModuleImplementing<FarboundFinish>();
-                if (coat != null && coat.SetTint(reset ? -1 : brush)) ++count;
+                if (coat == null) continue;
+                int rgb = reset ? -1 : brush;
+                if (stripe)
+                {
+                    FarboundWing airfoil = target.FindModuleImplementing<FarboundWing>();
+                    if (airfoil != null && airfoil.SetPaint(coat.tint, rgb)) ++count;
+                }
+                else if (coat.SetTint(rgb)) ++count;
             }
             if (count > 0) RecordChange(ship);
             note = count > 0 ? string.Format("Updated {0} compatible part(s).", count)
                 : "No compatible surfaces changed. Some shaders cannot be tinted.";
-        }
-
-        private static void Bench(ShipConstruct ship)
-        {
-            GUILayout.Label("Pin up to six assemblies. Save the set as a local workspace to use it again later.");
-            WorkspaceControls();
-            bool busy = EditorLogic.SelectedPart != null;
-            if (busy) GUILayout.Label("Finish placing the current part first.");
-            if (!busy && ship.Count > 0 && cards.Count < 6 && GUILayout.Button("Pin current assembly"))
-            {
-                if (!ship.AreAllPartsConnected()) note = "Connect the loose parts before pinning.";
-                else
-                {
-                    cards.Add(new AssemblyCard { Name = ship.shipName, Parts = ship.Count,
-                        Mass = ship.GetTotalMass(), Design = ship.SaveShip().CreateCopy() });
-                    note = "Pinned. Load or build another craft, then place a copy or use the pinned mass in Payload.";
-                }
-            }
-            int remove = -1;
-            for (int i = 0; i < cards.Count; i++)
-            {
-                AssemblyCard card = cards[i];
-                GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.Label(string.Format("{0}.  {1}    {2} parts    {3:N2} t", i + 1, card.Name, card.Parts, card.Mass));
-                GUILayout.BeginHorizontal();
-                if (!busy && GUILayout.Button("Place copy"))
-                {
-                    var template = new ShipTemplate();
-                    template.LoadShip(card.Design.CreateCopy());
-                    if (template.duplicatedParts || !template.shipPartsUnlocked || template.rootPartNode == null)
-                        note = "This assembly has unavailable or duplicate parts. Check the design before placing it.";
-                    else
-                    {
-                        session.SpawnTemplate(template);
-                        note = "Place the assembly with the stock editor. Review its staging before launch.";
-                    }
-                }
-                if (GUILayout.Button("Use as payload"))
-                {
-                    page = 0;
-                    payload = card.Mass.ToString("0.####", CultureInfo.InvariantCulture);
-                    note = "Pinned mass only. This assumes the payload has not been attached yet.";
-                }
-                if (GUILayout.Button("Unpin")) remove = i;
-                GUILayout.EndHorizontal();
-                GUILayout.EndVertical();
-            }
-            if (remove >= 0) cards.RemoveAt(remove);
         }
     }
 }

@@ -13,8 +13,11 @@ namespace Farbound
             "Prograde", "Retrograde", "Radial out", "Radial in", "Normal", "Anti-normal"
         };
         private static readonly string[] Destinations = { "Oriven", "Caldris", "Map target" };
+        private static readonly string[] Banks = { "Fusion", "Cadence" };
+        private static readonly string[] Rhythms = { "Economy · 32 s", "Sprint · 12 s" };
 
-        private static int mode, heading, destination;
+        private static int mode, heading, destination, bank, rhythm;
+        private static string pulseCount = "1", pulseLimit = "1000";
         private static string request = "1000", cruise = "500";
         private static bool Number(string text, out double value) =>
             double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
@@ -41,6 +44,8 @@ namespace Farbound
         {
             FarboundRailPilot pilot = FarboundRailPilot.Instance;
             if (pilot == null) return "Flight only";
+            if (pilot.Running && pilot.Pulsed) return "Cadence   " + pilot.BeatsLeft + " left   " +
+                pilot.NextPulse.ToString("N1") + " s";
             if (pilot.Running) return "Burning  " + pilot.Remaining.ToString("N0") + " m/s left";
             if (pilot.Armed) return "Armed for warp";
             if (pilot.Watching) return "Braking alert set";
@@ -52,7 +57,7 @@ namespace Farbound
             FarboundRailPilot pilot = FarboundRailPilot.Instance;
             if (pilot == null || !HighLogic.LoadedSceneIsFlight)
             {
-                GUILayout.Label("Launch with a Kite or Tern and a fusion pellet vault.");
+                GUILayout.Label("Pair a Kite or Tern with fusion pellets, or a Cadence with plasma cells.");
                 GUILayout.Label("Use this panel in flight for planned burns under standard warp.");
                 return;
             }
@@ -62,9 +67,17 @@ namespace Farbound
                 GUILayout.Label(pilot.Mode + (pilot.Running ? "  |  Burning" : "  |  Armed"));
                 GUILayout.Label("Delivered " + pilot.Delivered.ToString("N1") +
                                 " m/s    Remaining " + pilot.Remaining.ToString("N1") + " m/s");
-                if (pilot.Running && pilot.Bank.Profile.Ready)
+                if (pilot.Pulsed)
+                {
+                    GUILayout.Label(pilot.SpentCells + " cells spent    " + pilot.BeatsLeft +
+                                    " beats left    Next in " + Duration(pilot.NextPulse));
+                    if (pilot.Running)
+                        GUILayout.Label("Last pulse in " + Duration(pilot.NextPulse +
+                            (pilot.BeatsLeft - 1) * pilot.Pulses.Profile.Interval));
+                }
+                if (pilot.Running && !pilot.Pulsed && pilot.Bank.Profile.Ready)
                     GUILayout.Label("Cutoff in " + Duration(pilot.Bank.Profile.BurnTime(pilot.Remaining)));
-                else GUILayout.Label("Start standard time warp within 60 seconds to engage.");
+                if (!pilot.Running) GUILayout.Label("Start standard time warp within 60 seconds to engage.");
                 if (GUILayout.Button("Cancel burn and stop warp")) pilot.Stop("Program canceled.");
                 return;
             }
@@ -72,6 +85,21 @@ namespace Farbound
             if (!string.IsNullOrEmpty(pilot.Message)) GUILayout.Label(pilot.Message);
             if (pilot.Watching && GUILayout.Button("Cancel braking alert")) pilot.CancelWatch();
             string issue = pilot.Bank.Inspect(ship);
+            string pulseIssue = pilot.Pulses.Inspect(ship, rhythm == 0);
+            if (pilot.Pulses.Installed > 0)
+            {
+                if (pilot.Bank.Installed > 0) bank = GUILayout.Toolbar(bank, Banks);
+                if (pilot.Bank.Installed == 0 || bank == 1)
+                {
+                    PulseControls(pilot, ship, pulseIssue);
+                    return;
+                }
+            }
+            else if (pilot.Bank.Installed == 0)
+            {
+                GUILayout.Label("Fit a Kite or Tern with fusion pellets, or a Cadence with plasma cells.");
+                return;
+            }
             if (issue != null)
             {
                 GUILayout.Label(issue);
@@ -89,6 +117,68 @@ namespace Farbound
             {
                 if (mode == 1) Crossing(pilot, ship, drive);
                 else Arrival(pilot, ship, drive);
+            }
+        }
+
+        private static void PulseControls(FarboundRailPilot pilot, Vessel ship, string issue)
+        {
+            PulseProfile drive = pilot.Pulses.Profile;
+            GUILayout.Label("Standby " + drive.Engines + " / " + pilot.Pulses.Installed +
+                            "    Unlocked cells " + drive.Cells.ToString("N0"));
+            if (ship.IsControllable && !FlightDriver.Pause && LunaRelay.CanControl(ship))
+            {
+                GUILayout.BeginHorizontal();
+                if (!ship.packed && TimeWarp.CurrentRate <= 1 && GUILayout.Button("All to standby"))
+                    pilot.Pulses.SelectDrives(true);
+                if (GUILayout.Button("Shut down all")) pilot.Pulses.SelectDrives(false);
+                GUILayout.EndHorizontal();
+            }
+            if (issue != null)
+            {
+                GUILayout.Label(issue);
+                return;
+            }
+            int nextRhythm = GUILayout.Toolbar(rhythm, Rhythms);
+            if (nextRhythm != rhythm) { rhythm = nextRhythm; return; }
+            GUILayout.Label("Each beat spends " + drive.Engines + " cells. First beat adds " +
+                            drive.DeltaV(1).ToString("N2") + " m/s after " + drive.Interval + " s.");
+            heading = GUILayout.SelectionGrid(heading, Headings, 3);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Beats");
+            GUI.SetNextControlName("FarboundInputPulseBeats");
+            pulseCount = GUILayout.TextField(pulseCount, 10, GUILayout.Width(100));
+            if (GUILayout.Button("Single")) pulseCount = "1";
+            if (GUILayout.Button("Half")) pulseCount = Math.Max(1, drive.Available / 2).ToString(CultureInfo.InvariantCulture);
+            if (GUILayout.Button("All")) pulseCount = drive.Available.ToString(CultureInfo.InvariantCulture);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Limit (m/s)");
+            GUI.SetNextControlName("FarboundInputPulseLimit");
+            pulseLimit = GUILayout.TextField(pulseLimit, 12, GUILayout.Width(100));
+            double limit;
+            if (GUILayout.Button("Fit beats to limit") && Number(pulseLimit, out limit))
+                pulseCount = drive.Within(limit).ToString(CultureInfo.InvariantCulture);
+            GUILayout.EndHorizontal();
+            int beats;
+            if (!int.TryParse(pulseCount, NumberStyles.None, CultureInfo.InvariantCulture, out beats) ||
+                beats < 1 || beats > drive.Available)
+            {
+                GUILayout.Label("Choose 1 to " + drive.Available + " beats. Partial pulses are unavailable.");
+                return;
+            }
+            double deltaV = drive.DeltaV(beats);
+            GUILayout.Label(deltaV.ToString("N2") + " m/s    " + Duration(beats * drive.Interval) + "    " +
+                (beats * drive.Engines).ToString("N0") + " cells    " + (drive.Cells - beats * drive.Engines) + " left");
+            string warning = FarboundRailPilot.CheckFlight(ship);
+            if (warning != null) GUILayout.Label(warning);
+            else if (heading == 1 && deltaV >= ship.orbit.orbitalSpeed - 1)
+                GUILayout.Label("Reduce beats to stay clear of zero orbital speed.");
+            else
+            {
+                GUILayout.Label("Drives shut down on completion or when you leave standard warp.");
+                if (GUILayout.Button((ship.packed && TimeWarp.CurrentRate > 1 ?
+                    "Start pulses now  |  " : "Arm pulses for warp  |  ") + Headings[heading]))
+                    pilot.ArmPulse((DriveHeading)heading, beats, rhythm == 0);
             }
         }
 

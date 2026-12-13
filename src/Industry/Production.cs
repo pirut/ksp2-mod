@@ -9,7 +9,7 @@ namespace Farbound
     {
         internal const string Charge = "ElectricCharge", Hydrogen = "FarboundHydrogen",
             Methane = "FarboundMethane", Helium = "FarboundHelium", Dense = "FarboundMetal",
-            Cells = "FarboundCartridge", Kits = "FarboundKits", Pellets = "FarboundPellets";
+            Pulse = "FarboundPulseCell", Cells = "FarboundCartridge", Kits = "FarboundKits", Pellets = "FarboundPellets";
         internal readonly string Name;
         internal readonly double Draw, Heat;
         internal readonly Dictionary<string, double> Rates = new Dictionary<string, double>();
@@ -45,7 +45,8 @@ namespace Farbound
             ["FBQuartz"] = new[]
             {
                 new IndustrialProcess("Pellet press", 46, 105).Rate(Helium, -.002).Rate(Hydrogen, -1).Rate(Pellets, .06),
-                new IndustrialProcess("Metallic hydrogen", 95, 225).Rate(Helium, -.001).Rate(Hydrogen, -2).Rate(Dense, .12)
+                new IndustrialProcess("Metallic hydrogen", 95, 225).Rate(Helium, -.001).Rate(Hydrogen, -2).Rate(Dense, .12),
+                new IndustrialProcess("Plasma cell press", 66, 138).Rate(Pellets, -.03).Rate("Ore", -.01).Rate(Pulse, .05)
             },
             ["FBPrism"] = new[]
             {
@@ -71,6 +72,7 @@ namespace Farbound
                 case Dense: return "metallic H";
                 case Cells: return "cartridges";
                 case Pellets: return "pellets";
+                case Pulse: return "pulse cells";
                 case Kits: return "kits";
                 case "MonoPropellant": return "monopropellant";
                 case "XenonGas": return "xenon";
@@ -135,6 +137,35 @@ namespace Farbound
                 Initial += amount;
                 Space += capacity - amount;
                 InitialFree += capacity - amount;
+            }
+
+            // Keep the stock priority offset on both live and packed tanks. For a
+            // withdrawal start at the highest priority. For a deposit fill the
+            // lowest priority first. Distribute within one group proportionally.
+            private SortedDictionary<int, Store> groups;
+            internal Store Link(double amount, double capacity, int priority)
+            {
+                Add(amount, capacity);
+                if (groups == null) groups = new SortedDictionary<int, Store>();
+                Store group;
+                if (!groups.TryGetValue(priority, out group)) groups.Add(priority, group = new Store());
+                group.Add(amount, capacity);
+                return group;
+            }
+
+            internal void Allocate()
+            {
+                if (groups == null) return;
+                // Compute the remaining stock of every group in ascending order.
+                // Retain the lowest priority reserves for as long as possible.
+                double delta = Stock - Initial;
+                double remaining = delta >= 0 ? delta : Stock;
+                foreach (var group in groups.Values)
+                {
+                    double share = Math.Max(0, Math.Min(remaining, delta >= 0 ? group.InitialFree : group.Initial));
+                    group.Stock = delta >= 0 ? group.Initial + share : share;
+                    remaining -= share;
+                }
             }
 
             internal double Distribute(double amount, double capacity)

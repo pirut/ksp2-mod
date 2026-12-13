@@ -10,6 +10,8 @@ namespace Farbound
         [KSPField(isPersistant = true)] public float tipChord = 1;
         [KSPField(isPersistant = true)] public float setback = 1.5f;
         [KSPField(isPersistant = true)] public float depth = .2f;
+        [KSPField(isPersistant = true)] public int accent = -1;
+        [KSPField] public int section;
 
         private Mesh skin, hull;
         private Material finish;
@@ -17,8 +19,11 @@ namespace Farbound
         private MeshFilter filter;
         private MeshCollider hitbox;
         private ModuleLiftingSurface surface;
+        private Transform hinge, rest;
+        internal ModuleControlSurface Control => surface as ModuleControlSurface;
         internal bool Ready => filter != null && hitbox != null && surface != null;
-        internal WingPlan Plan => new WingPlan(span, rootChord, tipChord, setback, depth);
+        internal SparRole Role => section == 1 ? SparRole.Flap : section == 2 ? SparRole.Tail : SparRole.Wing;
+        internal WingPlan Plan => new WingPlan(span, rootChord, tipChord, setback, depth, Role);
 
         [KSPEvent(guiActiveEditor = true, guiName = "Shape wing in Workshop")]
         public void SelectWing()
@@ -42,13 +47,35 @@ namespace Farbound
             if (!HighLogic.LoadedSceneIsEditor && !HighLogic.LoadedSceneIsFlight) return;
 
             surface = part.FindModuleImplementing<ModuleLiftingSurface>();
+            if (Role != SparRole.Wing)
+            {
+                var control = part.FindModuleImplementing<ModuleControlSurface>();
+                if (control == null) return;
+                surface = control;
+                hinge = part.FindModelTransform(control.transformName);
+                rest = part.partInfo.partPrefab.FindModelTransform(control.transformName);
+                if (hinge == null || rest == null)
+                {
+                    Debug.LogWarning("[Farbound] Spar control needs an Elevon1 pivot.");
+                    return;
+                }
+            }
             foreach (MeshFilter mesh in part.FindModelComponents<MeshFilter>())
             {
                 if (mesh.GetComponent<MeshRenderer>() == null) continue;
+                if (hinge != null && !mesh.transform.IsChildOf(hinge)) continue;
                 filter = mesh;
                 break;
             }
             hitbox = part.FindModelComponent<MeshCollider>();
+            // Some stock surfaces have a box collider. Give those a hull in the
+            // actuator's own frame, without editing the prefab or another part.
+            if (hitbox == null && hinge != null && filter != null)
+            {
+                foreach (Collider shape in part.FindModelComponents<Collider>())
+                    if (!shape.isTrigger) shape.enabled = false;
+                hitbox = hinge.gameObject.AddComponent<MeshCollider>();
+            }
             if (!Ready)
             {
                 Debug.LogWarning("[Farbound] Spar needs its stock mesh, collider and ModuleLiftingSurface. Shape editing unavailable.");
@@ -56,8 +83,8 @@ namespace Farbound
             }
 
             // Never modify a prefab's shared assets, including those cloned via symmetry.
-            skin = new Mesh { name = "SP-4 shell" };
-            hull = new Mesh { name = "SP-4 hull" };
+            skin = new Mesh { name = "Spar shell" };
+            hull = new Mesh { name = "Spar hull" };
             Material source = filter.GetComponent<MeshRenderer>().sharedMaterial;
             Shader shader = Shader.Find("KSP/Diffuse");
             if (shader == null && source != null) shader = source.shader;
@@ -66,13 +93,25 @@ namespace Farbound
                 atlas = new Texture2D(4, 1, TextureFormat.RGBA32, false);
                 atlas.filterMode = FilterMode.Point;
                 atlas.wrapMode = TextureWrapMode.Clamp;
-                atlas.SetPixels(new[] { new Color(.94f, .95f, .95f), new Color(.13f, .17f, .2f),
-                    new Color(.51f, .55f, .58f), new Color(.98f, .57f, .23f) });
-                atlas.Apply(false, true);
+                SetPaint(-1, accent);
                 finish = new Material(shader) { mainTexture = atlas };
                 filter.GetComponent<MeshRenderer>().sharedMaterial = finish;
             }
             Apply(Plan);
+        }
+
+        // This texture belongs to one part. Keep the trim independent of the
+        // shell, including on shaders that do not expose a _Color property.
+        internal bool SetPaint(int body, int stripe)
+        {
+            if (atlas == null) return false;
+            accent = stripe;
+            atlas.SetPixels(new[] {
+                body < 0 ? new Color(.94f, .95f, .95f) : FarboundFinish.Swatch(body),
+                new Color(.13f, .17f, .2f), new Color(.51f, .55f, .58f),
+                stripe < 0 ? new Color(.98f, .57f, .23f) : FarboundFinish.Swatch(stripe) });
+            atlas.Apply(false, false);
+            return true;
         }
 
         internal void Apply(WingPlan plan)
@@ -101,6 +140,11 @@ namespace Farbound
         private void Fill(Mesh mesh, WingPlan plan, Transform target, bool collision)
         {
             Matrix4x4 matrix = target.worldToLocalMatrix * part.transform.localToWorldMatrix;
+            // A deployed control may already be deflected when the editor
+            // rebuilds the mesh. Read the neutral frame from the stock prefab.
+            if (hinge != null && target.IsChildOf(hinge))
+                matrix = target.worldToLocalMatrix * hinge.localToWorldMatrix
+                    * rest.worldToLocalMatrix * part.partInfo.partPrefab.transform.localToWorldMatrix;
             bool reverse = matrix.determinant < 0;
             var vertices = new List<Vector3>();
             var uv = new List<Vector2>();

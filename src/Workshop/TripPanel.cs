@@ -239,6 +239,7 @@ namespace Farbound
                 {
                     goal = Math.Ceiling(trip.Budget).ToString(CultureInfo.InvariantCulture);
                     vacuum = true;
+                    local = false;
                     page = 0;
                 }
             }

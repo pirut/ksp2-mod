@@ -9,8 +9,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="StudioTests.cs" />
     <Compile Include="../../src/Ambience/FlightSound.cs" Link="FlightSound.cs" />
     <Compile Include="../../src/Ambience/FlightEffects.cs" Link="FlightEffects.cs" />
     <Compile Include="../../src/Ambience/AssemblySound.cs" Link="AssemblySound.cs" />
+    <Compile Include="../../src/Ambience/ShotPath.cs" Link="ShotPath.cs" />
+    <Compile Include="../../src/Ambience/FlowModel.cs" Link="FlowModel.cs" />
+    <Compile Include="../../src/Ambience/FlightLighting.cs" Link="FlightLighting.cs" />
+    <Compile Include="../../src/Ambience/LogitechLighting.cs" Link="LogitechLighting.cs" />
   </ItemGroup>
 </Project>

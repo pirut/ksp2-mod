@@ -64,7 +64,7 @@ namespace Farbound
             // Physical production follows the active pilot in multiplayer.
             // Never write unloaded copies of another client's vessel.
             bool online = LunaRelay.GuestMode || (LunaRelay.Current != null && LunaRelay.Current.Available);
-            return !online || (vessel == FlightGlobals.ActiveVessel && vessel.loaded && vessel.IsControllable);
+            return !online || (vessel == FlightGlobals.ActiveVessel && vessel.loaded && vessel.IsControllable && LunaRelay.CanControl(vessel));
         }
 
         private void Update()
@@ -165,7 +165,7 @@ namespace Farbound
                     if (p != null)
                         foreach (PartResource resource in p.Resources)
                             if (resource != null && resource.flowState && grid.Bins.ContainsKey(resource.resourceName))
-                                Connect(grid.Get(resource.resourceName), resource.amount, resource.maxAmount,
+                                Connect(grid.Get(resource.resourceName), resource.amount, resource.maxAmount, p.resourcePriorityOffset,
                                     amount => resource.amount = amount, links);
             }
             else
@@ -174,21 +174,22 @@ namespace Farbound
                     if (p != null && p.resources != null)
                         foreach (ProtoPartResourceSnapshot resource in p.resources)
                             if (resource != null && resource.flowState && grid.Bins.ContainsKey(resource.resourceName))
-                                Connect(grid.Get(resource.resourceName), resource.amount, resource.maxAmount,
+                                Connect(grid.Get(resource.resourceName), resource.amount, resource.maxAmount, p.resourcePriorityOffset,
                                     amount => resource.amount = amount, links);
             }
             grid.Advance(now);
+            foreach (var store in grid.Bins.Values) store.Allocate();
             foreach (Action write in links) write();
         }
 
-        private static void Connect(IndustrialGrid.Store store, double amount, double max, Action<double> change,
+        private static void Connect(IndustrialGrid.Store store, double amount, double max, int priority, Action<double> change,
             List<Action> links)
         {
             if (!(amount >= 0 && max >= amount && max > 0 && max < 1e18)) return;
-            store.Add(amount, max);
+            var group = store.Link(amount, max, priority);
             links.Add(() =>
             {
-                double next = store.Distribute(amount, max);
+                double next = group.Distribute(amount, max);
                 if (next != amount) change(next);
             });
         }

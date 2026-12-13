@@ -89,7 +89,7 @@ namespace Farbound
 
         private void OnGUI()
         {
-            if (hidden || Event.current.type != EventType.Repaint || !FlightGlobals.ready) return;
+            if (hidden || FlightPanel.Planning || Event.current.type != EventType.Repaint || !FlightGlobals.ready) return;
             bool map = MapGuides && MapView.MapIsEnabled;
             if (!Readout && !map && !Counting) return;
             Vessel ship = FlightGlobals.ActiveVessel;

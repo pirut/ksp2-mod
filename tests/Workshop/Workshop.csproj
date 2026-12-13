@@ -9,6 +9,9 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="TripChecks.cs" />
+    <Compile Include="EditorChecks.cs" />
+    <Compile Include="../../src/Workshop/BurnMath.cs" Link="BurnMath.cs" />
+    <None Include="../../GameData/Farbound/Workshop/SparControls.cfg" Link="SparControls.cfg" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/Workshop/TripMath.cs" Link="TripMath.cs" />
     <Compile Include="../../src/Workshop/WorkshopMath.cs" Link="WorkshopMath.cs" />
   </ItemGroup>

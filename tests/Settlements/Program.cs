@@ -25,7 +25,7 @@ internal sealed class ConfigNode
     public ConfigNode[] GetNodes(string key) { return children.Where(p => p.Key == key).Select(p => p.Value).ToArray(); }
 }
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
     private static void Check(bool ok, string what)
@@ -237,6 +237,9 @@ internal static class Program
 
     public static void Main()
     {
+        Circuit();
+        District();
+        FastForward();
         Economy();
         Residents();
         Cargo();

@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Propulsion/DriveMath.cs" Link="DriveMath.cs" />
+    <Compile Include="../../src/Propulsion/PulseMath.cs" Link="PulseMath.cs" />
+    <None Include="../../GameData/Farbound/Propulsion/Cadence.cfg" Link="Cadence.cfg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../GameData/Farbound/Propulsion/Drives.cfg" Link="Drives.cfg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

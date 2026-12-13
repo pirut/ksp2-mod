@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Farbound
 {
     // Luna's own save backup uses one server-wide record per scenario. Permit only the
-    // designated client to publish these three records. Flight preferences stay local.
+    // designated client to publish the shared records. Flight preferences stay local.
     internal sealed class ScenarioPublication : IDisposable
     {
-        private static readonly string[] Shared = { "SettlementScenario", "YardScenario", "FarboundExpeditionScenario" };
+        private static readonly string[] Shared = { "SettlementScenario", "YardScenario", "FarboundExpeditionScenario", "FarboundAgencyScenario" };
         private const string Local = "FarboundFlightDeck";
         private readonly List<string> send, receive;
         private readonly HashSet<string> added = new HashSet<string>();
