@@ -9,7 +9,7 @@ import re
 PARTS = set("""farboundSparWing FarboundHearth FarboundCourier FBKite FBTern FBVault3 FBVault16
 FBRook FBHydrogen16 FBHydrogen72 FBSieve FBBloom FBQuartz FBPrism FBCoda FBLeaf FBGrove
 FBDuplex FBClimb FBIngot FBWisp FBQuarters FBServiceDrum FBGenerator FBHarvester
-FBAssembly FBSpine FBPier FBMooring""".split())
+FBAssembly FBSpine FBPier FBMooring FBArc""".split())
 RESOURCES = set("""FarboundKits FarboundManifest FarboundPellets FarboundHydrogen
 FarboundMethane FarboundHelium FarboundMetal FarboundCartridge""".split())
 INSTRUMENTS = set("fbDaybreak fbSounding fbKnock fbLoom fbStrainer fbFirefly fbPatina fbHarp fbRuler".split())

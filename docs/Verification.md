@@ -37,7 +37,7 @@ Add `--json` for structured output or `--strict` to treat even unattributed game
 
 The optional observer starts at the main menu. It reads the part catalog, module names, selected propellants, storage, experiment IDs, resource definitions, celestial hierarchy, stellar distances, terrain and biome metadata. It observes scene, save, load, vessel readiness and active-vessel sphere changes. It does not issue game commands, create craft, spend resources, change saves or contact a server. Assembly detection for optional mods does not invoke their APIs.
 
-- A standard catalog has 38 Farbound parts, eight resource definitions and nine experiment definitions. A loaded Kerbalism assembly can suppress the nine stock science instruments and their experiments. The report marks that scope as omitted.
+- A standard catalog has 39 Farbound parts, eight resource definitions and nine experiment definitions. A loaded Kerbalism assembly can suppress the nine stock science instruments and their experiments. The report marks that scope as omitted.
 - The stock reference checks cover the Sun and Kerbin. With either a Farbound star-system body or the Longwave part detected, all nine extra bodies, Kopernicus and the relay are required. Always use `--systems` for a world-pack run so a wholly missing pack cannot be mistaken for the stock setup.
 - A module version only confirms that an assembly was seen. It cannot establish EVE rendering, multiplayer traffic or a successful transfer.
 - A missing part can indicate an absent stock template, an unapplied patch or a plugin conflict. Check the earlier PartLoader messages and search the local ModuleManager configuration cache for the reported internal name. For world issues also inspect Kopernicus logs. Do not open the original save if a body failed to load.
@@ -49,7 +49,7 @@ Record the KSP version, plugin build, dependency versions, test conditions, obse
 
 | Check | Evidence needed |
 | --- | --- |
-| [Design](Workshop.md) and [base sections](Architecture.md) | Change a wing and its finish, mirror it, reload the design, test lift and collision. Attach and remove powered sections and verify the displayed capacity changes. |
+| [Design](Workshop.md) and [base sections](Architecture.md) | Change a wing and its finish, mirror it, reload the design, test lift and collision. Attach and remove powered sections and verify the displayed capacity changes. Preview the Arc in the editor, launch stowed, deploy in orbit and verify its rotation, clearance check and power loss behavior after a save cycle. |
 | [Flight](Flight.md), [audio](Ambience.md) and [exploration](Exploration.md) | Check the toolbar, scene switches, staging, a controlled landing, experiment transmission, recovery and campaign progress after reload. Check that closing the window restores input. |
 | [Industry](Industry.md) and [settlements](Settlements.md) | Found a crewed site, start a process, then remove power. Compare production, heat and storage through time warp, unloading and reloading. Physically deliver one Courier load and check a scheduled delivery through a save cycle. |
 | [Shipyard](Shipyard.md) | Build a small craft from local stock, inspect clearance before deployment, switch vessels and reload. Confirm exactly one new craft and one deduction. Test insufficient resources too. |

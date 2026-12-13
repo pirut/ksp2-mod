@@ -10,7 +10,8 @@ namespace Farbound
     {
         private static readonly string[] Pages = { "Missions", "Field lab", "Atlas", "Flight school" };
         private static readonly string[] Missions = { "Main route", "Side missions", "Completed" };
-        private static int page, list, lesson, missionPage;
+        private static readonly string[] SchoolPages = { "Flight lessons", "Landing simulator" };
+        private static int page, list, lesson, missionPage, schoolPage;
         private static string target;
         private static bool autoLesson = true;
 
@@ -33,6 +34,12 @@ namespace Farbound
             }
 
             page = GUILayout.Toolbar(page, Pages);
+            if (page == 3)
+            {
+                schoolPage = GUILayout.Toolbar(schoolPage, SchoolPages);
+                if (schoolPage == 1) { LandingPanel.Draw(); return; }
+            }
+            LandingPanel.Suspend();
             var log = state.Log;
             if (LunaRelay.GuestMode)
                 GUILayout.Label("Guest flight. Field progress stays local. Only the room manager can submit shared science.");
@@ -65,9 +72,9 @@ namespace Farbound
             if (log.Practice != PracticeStep.Off && log.Practice != PracticeStep.Complete)
             {
                 GUILayout.Label(Scenario.PracticeMessage(log.Practice));
-                if (GUILayout.Button("View practice flight")) page = 3;
+                if (GUILayout.Button("View practice flight")) { schoolPage = 0; page = 3; }
             }
-            else if (!log.Has("lift") && GUILayout.Button("New pilot?   /   Try the guided first flight")) page = 3;
+            else if (!log.Has("lift") && GUILayout.Button("New pilot?   /   Try the guided first flight")) { schoolPage = 0; page = 3; }
             var home = FlightGlobals.GetHomeBody();
             var bodies = FlightGlobals.Bodies;
             int moons = home == null || bodies == null ? 0 : bodies.Count(b => b != null && b.referenceBody == home);
@@ -107,6 +114,7 @@ namespace Farbound
                 if (progress.Length > 0) GUILayout.Label(progress);
                 if (next && GUILayout.Button("Open the flight lesson"))
                 {
+                    schoolPage = 0;
                     lesson = LessonFor(goal.Id);
                     autoLesson = false;
                     page = 3;

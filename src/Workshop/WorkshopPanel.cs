@@ -7,7 +7,7 @@ namespace Farbound
 {
     public static partial class WorkshopPanel
     {
-        private static readonly string[] Pages = { "Payload", "Wings", "Paint", "Bench", "Views" };
+        private static readonly string[] Pages = { "Payload", "Wings", "Paint", "Bench", "Views", "Trip" };
         private static readonly string[] Scopes = { "One", "Symmetry", "Same type", "Whole craft" };
         private static readonly int[] Palette = { 0xFFFFFF, 0xBAC7CF, 0x3C4856, 0xC65039, 0xFF923F,
             0xF2D462, 0x8AB470, 0x41B6A6, 0x4994CE, 0xA98FD4 };
@@ -43,6 +43,7 @@ namespace Farbound
             if (session == EditorLogic.fetch) return;
             session = EditorLogic.fetch;
             cards.Clear();
+            ResetTrip();
             saves = null;
             workspace = "Expedition";
             wing = paint = null;
@@ -91,6 +92,7 @@ namespace Farbound
             page = next;
             GUILayout.Space(6);
             if (page == 3) Bench(ship);
+            else if (page == 5) Trip(ship);
             else if (ship.Count == 0) GUILayout.Label("Place the first part to begin.");
             else if (page == 0) Budget(ship);
             else if (page == 4) DraftingView.Draw(ship);

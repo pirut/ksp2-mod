@@ -22,13 +22,24 @@ Build a base in the stock VAB or SPH, launch it and add branches later with norm
 | Service Drum, Foundry | 3 MW | Extra processing line and pellet refining |
 | Service Drum, Depot | Passive | Extra settlement freight capacity |
 | Assembly Hub | 4 MW | Shipyard access and multiple attachment nodes |
+| Arc Orbital Centrifuge | 3 MW | In stable orbit, up to eight resident beds and four daily meals |
 | Spine | Passive | Reinforced span for outboard sections |
 | Pier | Passive | Ground support plate used in the stability estimate |
 | Mooring | Passive | A docking connection compatible with the standard stock Clamp-O-Tron |
 
-The dedicated section power budget is separate from the vessel's Electric Charge and the industrial plant system. A Beacon provides a constant settlement rating. It does not replenish the ship's battery. When power runs short the allocation order is housing, food, surface extraction, processing and shipyard. Passive depots remain available. The inventory counts the powered attachments before permanent facilities are included. A site can receive up to three levels of each facility and one shipyard in total.
+The dedicated section power budget is separate from the vessel's Electric Charge and the industrial plant system. A Beacon provides a constant settlement rating. It does not replenish the ship's battery. When power runs short the allocation order is housing, food, surface extraction, processing, shipyard and finally the Arc. Passive depots remain available. The inventory counts the powered attachments before permanent facilities are included. A site can receive up to three levels of each facility and one shipyard in total.
 
 Only parts on the same KSP vessel as the registered Hearth contribute. Nearby independent craft do not count. The settlement scan checks both loaded parts and saved vessel snapshots. If multiple registered Hearths share a craft, one eligible site receives the physical bonuses. A broken joint, undocking or the loss of a generator can remove services.
+
+## Deploy a rotating habitat
+
+1. In **Utility**, add a **Farbound Arc Orbital Centrifuge** to a 2.5 m stack. Leave a clear disk **16.4 m across and 1.8 m tall** centered on the hub, perpendicular to the stack. Route docking approaches and moving solar panels well away from it.
+2. Choose **Shipyard → Base assembly → Orbital design → Arc → Preview ring**. Inspect the rotating geometry from both sides and move obstructing parts. The preview does not persist. The folded hub always launches stowed.
+3. Connect to a Hearth and reach a stable orbit with periapsis above the atmosphere. Leave at least 3 MW of spare Beacon capacity after the other sections. At 1× take control and select **Deploy ring** in the Arc panel or **Deploy / stow Arc** on the part.
+4. At nominal speed the ring turns at 4 rpm. A registered orbital site gains two habitat levels and one greenhouse level within the usual caps. The rotor provides settlement services. It does not add stock crew slots or apply artificial gravity to the ship.
+5. Stow before docking or atmospheric flight. Losing power stops rotation and removes the bonus until power returns. If two deployed rings dock, both stop until one is stowed. A newly obstructed ring can auto-stow when the vessel is unpacked.
+
+The clearance check uses attached part bounds. It can be conservative and cannot anticipate visiting ships or later movement of deployables. Only the stock hub has physical colliders. Farbound builds the moving mesh at runtime and limits visual speed under warp. The deployed setting survives saves. Unloaded stations calculate the same power and capacity rules from saved modules.
 
 ## Structural checks
 
@@ -38,4 +49,4 @@ The estimate assumes level, fully supported plates and ignores other landing gea
 
 ## Verification
 
-Run `dotnet run --project tests/Architecture` using .NET 10. The tests cover power allocation, orbital restrictions, level caps, duplicate supports, load shifts, slope margins and tall structures. For a live check, save and reload a drum assignment, dock and undock the example branch, switch vessels and compare settlement bonuses after each change. Test uneven ground in a separate sandbox save.
+Run `dotnet run --project tests/Architecture` using .NET 10. The tests cover power allocation, orbital restrictions, level caps, duplicate supports, load shifts, slope margins, tall structures, rotor geometry and the deployment envelope. For a live check, save and reload a drum assignment, dock and undock the example branch, switch vessels and compare settlement bonuses after each change. Preview an obstructed Arc, clear it and launch. Check deployment, stowage, spin-down and power recovery through a save and reload. Test uneven ground in a separate sandbox save.

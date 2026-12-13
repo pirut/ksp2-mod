@@ -28,7 +28,7 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | BUILD-07 | Partial | [Spar], [Design] | Mirror two Spar wings, vary span and chord, then reload. Test lift and collision shape. Fit separate control surfaces. |
 | BUILD-08 | Partial | [Paint], [Design] | Tint a part, its symmetry set, a type or the craft. Reload and restore. Shader compatibility varies. KSP handles flags. |
 | BUILD-09 | Stock | Host | Test a cluster using available attachment points and adapters. No general engine mounting rewrite. |
-| BUILD-10 | Partial | [Design], [Drive] | Compare payload capacity for two velocity targets and inspect a stellar transfer estimate. General route budgets still require player input. |
+| BUILD-10 | Code | [Trip], [Drive] | Set a parking orbit, plan a multi-stop route, toggle the return and compare the budget to the craft. Check phase estimates against the flight map. Stellar crossings have a separate planner. |
 | BUILD-11 | Partial | [Design], [Guidance] | Compare sea-level and vacuum stage estimates. Check an active engine's burn time in flight. Arbitrary editor altitudes and complete per-stage timing are absent. |
 | BUILD-12 | Stock | Host | Use the available pads and runways. The home complex does not gain a dedicated boat dock or the announced layout. |
 | BUILD-13 | Partial | [Connections], [Draft] | Enable assembly feedback in Audio. Attach a tank and a fin, compare stack and surface cues, then mark the root in Views. Connector previews stay with KSP. |
@@ -55,7 +55,7 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | FLY-15 | Stock | Host | Enter the internal view of a supported crewed cockpit. |
 | FLY-16 | Stock | Host | Scenery collision and building damage remain governed by stock objects and game settings. |
 | LEARN-01 | Partial | [Explore], [Log] | Browse the nine lessons. Take the tracked pod above 1 km and return with it. Instruction uses text and live readings. |
-| LEARN-02 | Gap | — | Practice takes place in the current save. It cannot suspend a live mission to create a separate training simulation. |
+| LEARN-02 | Partial | [Simulator] | Start a Minmus descent in Flight school, take control and retry. Practice runs in an isolated model. Check whether the stock pause overlay allows in-flight interaction. The Space Center also hosts the trainer. |
 | LEARN-03 | Partial | [Explore], [Campaign] | Track a crew pod and chute through launch and landing. The lesson supplies assembly instructions without a prebuilt starter vehicle. |
 | LEARN-04 | Partial | [Explore], [Guidance] | Enable contextual advice, pass through ascent and orbital flight, then inspect descent guidance. There is no full aircraft or docking course. |
 | LEARN-05 | Partial | [Explore], [Flight] | Compare feedback for inadequate braking thrust and missing survey power. Stock revert and recovery dialogs are unchanged. |
@@ -93,7 +93,7 @@ The **Source** column opens the relevant C# file or part configuration in this r
 | COL-08 | Code | [Economy], [Sites] | Let a surface site mine and process ore through multiple shifts. Refuel a nearby vessel and check the inventory debit. Orbital sites require imports. |
 | COL-09 | Partial | [Yard], [Release], [Kits] | File a rover, fabricate kits and release on clear ground. Test a blocked direction and confirm no loss. Deployment uses a nearby site without constructing a permanent pad. |
 | COL-10 | Partial | [Yard], [Release], [Kits] | Bank kits over several deliveries and release a probe ahead of an orbital yard. Reload its orbit. Ships are capped at 1,200 parts and an 800 m diagonal. No animated drydock. |
-| COL-11 | Gap | — | There are no dedicated rotating habitats or ring assemblies. |
+| COL-11 | Partial | [Arc] | Deploy the centrifuge in clear orbit. Confirm rotation and loss of room capacity when power is interrupted. The rotating ring is visual. Only the backbone collides. |
 | COL-12 | Partial | [Sections] | Attach a Mooring, Pier and Harvester. The catalog lacks colony roads, runways, orbital clamps, deep scanners, wind turbines and geothermal plants. |
 | COL-13 | Partial | [Base], [Economy] | Test the limit of three levels per regular facility and a single yard. Extra physical parts can still be attached, subject to KSP's limits. |
 
@@ -161,12 +161,12 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 | --- | --- | --- | --- |
 | AV-01 | Optional | [Systems], [Caldris] | Descend from orbit toward a new geological site. Custom terrain applies to six additional solid worlds. Home-system surfaces remain stock. |
 | AV-02 | Optional | [Clouds], [Systems] | Activate the [optional weather folder](Worlds.md). Compare the two moving layers on Nerine against its atmosphere. No general scattering overhaul. |
-| AV-03 | Gap | — | The expansion adds no reflected light from nearby planets or moons. |
+| AV-03 | Partial | [Reflection], [Effects] | In exterior view, enable reflected light and compare opposite sides of a low orbit. One nearby reflector lights the craft. This leaves global lighting and terrain rendering unchanged. |
 | AV-04 | Stock | Host | Watch atmospheric entry effects and heat values during a descent. Thresholds remain under KSP control. |
 | AV-05 | Optional | [Clouds] | Observe the four two-dimensional cloud layers across three worlds with EVE Redux. No new plasma, airflow or exhaust renderer. |
 | AV-06 | Stock | Host | Compare existing crew appearances and run an EVA report. No new crew models, accessories or sample animations. |
-| AV-07 | Gap | — | Engine audio uses the host's assets. No launch recordings are included. |
-| AV-08 | Partial | [Audio], [Score], [Connections] | Compare editor clicks for different attachments. Try wind on ascent and near vacuum. This leaves engine sounds and other ambient effects to KSP. |
+| AV-07 | Partial | [Audio], [Effects], [Score] | Enable engine rumble and captions, throttle up, stage and cut thrust. Sound is synthesized from thrust and air density. No real launch recordings are included. |
+| AV-08 | Partial | [Audio], [Effects], [Connections] | Compare stack and surface clicks, then wind and exhaust during ascent and in vacuum. Stock ambience remains audible. |
 | AV-09 | Code | [Audio], [Score] | Enable the adaptive score and compare ascent, orbit and arrival at a different body. Music is original, synthesized in real time and off by default. |
 | AV-10 | Gap | — | There is no peripheral lighting integration. |
 
@@ -175,9 +175,9 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 | ID | State | Source | Behavior to check or remaining limit |
 | --- | --- | --- | --- |
 | MOD-01 | Stock | Host | Check the installed KSP 1 add-ons against this build in a separate save. Their compatibility is specific to each installation. |
-| MOD-02 | Partial | [Sections], [Instruments] | Inspect the ModuleManager part definitions and adjust a copy in a test installation. The expansion supplies source and configs without a general modding SDK. |
+| MOD-02 | Partial | [Extensions], [Sections], [Instruments] | Register a panel, open it from Home, dispose the handle and verify removal. Part configs and the yard services are accessible. Physics remains with the game. |
 | MOD-03 | Partial | [Base], [Sections], [Economy] | Inspect the physical section definitions and level allocation. New economic roles or production rules require code changes. |
-| MOD-04 | Gap | — | No shared UI style guide or UI authoring toolkit is included. |
+| MOD-04 | Code | [Extensions], [Style] | Build the sample panel in the interface guide and check navigation, text focus, registration and disposal. |
 | MOD-05 | Outside | — | This expansion runs in KSP 1. It has no KSP 2 save or mod importer. |
 | MOD-06 | Gap | Host | No physics engine scalability changes or verified performance gain on large saves. |
 | MOD-07 | Partial | [Pilot], [Plant] | Compare packed burns and unloaded production with ordinary flight. These scoped calculations leave terrain memory, graphics and KSP physics detail unchanged. |
@@ -244,13 +244,15 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 [Fuels]: ../GameData/Farbound/Industry/Propellants.cfg
 [Systems]: ../GameData/Farbound/Systems/Oriven.cfg
 [Caldris]: ../GameData/Farbound/Systems/Caldris.cfg
-[Clouds]: ../GameData/Farbound/Systems/PluginData/Weather/Clouds.cfg
+[Clouds]: ../tools/worlds/Clouds.cfg
 [Geology]: ../GameData/Farbound/Systems/Reports.cfg
 [Ore]: ../GameData/Farbound/Systems/Resources.cfg
 [Friends]: ../src/Multiplayer/MultiplayerPanel.cs
 [Relay]: ../src/Multiplayer/LunaRelay.cs
 [Room]: ../src/Multiplayer/MissionRoom.cs
 [Score]: ../src/Ambience/FlightSound.cs
+[Effects]: ../src/Ambience/FlightEffects.cs
+[Reflection]: ../src/Ambience/ReflectedLight.cs
 [Audio]: ../src/Ambience/AmbiencePanel.cs
 [Architecture]: ../src/Architecture/BasePanel.cs
 [Sections]: ../GameData/Farbound/Architecture/Sections.cfg
@@ -259,3 +261,8 @@ Read the [multiplayer setup](Multiplayer.md) before connecting. Test on a privat
 [Share]: ../src/Multiplayer/ScenarioPublication.cs
 [Navigation]: ../src/Propulsion/DriveMath.cs
 [RelayDish]: ../GameData/Farbound/Systems/Longwave.cfg
+[Trip]: ../src/Workshop/TripPanel.cs
+[Simulator]: ../src/Exploration/LandingPanel.cs
+[Arc]: ../src/Architecture/FarboundCentrifuge.cs
+[Extensions]: ../src/Bridge/FarboundExtensions.cs
+[Style]: ../docs/Extensions.md

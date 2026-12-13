@@ -30,8 +30,24 @@ To estimate performance before attaching the payload, choose **Use as payload** 
 
 Farbound uses KSP's simulated stage masses and delta-v. For an extra inert payload *p*, each stage's delta-v is multiplied by `ln((start + p) / (end + p)) / ln(start / end)`. The calculator holds the engine mix, propellant and separation sequence fixed, then solves the inverse problem for the payload at the selected goal. Treat that value as a delta-v limit. Actual launch capacity also depends on thrust, atmosphere, gravity, controls and trajectory. An attached payload already counts toward the stock masses. Enter zero extra tonnes once attached.
 
+## Plan a trip
+
+Open **Design → Trip** in the VAB or spaceplane hangar. You can plan before placing the first part.
+
+1. Click a body name to replace it. Set each circular parking orbit in kilometres above sea level. Pick **+ Stop** for another destination. **Return to origin** adds a leg from the last stop back to the first unless you already closed the route.
+2. Select **Surface** for a launch, landing or intermediate visit. Up and Down are editable allowances in m/s. Only departures from the surface count ascent and only arrivals at the surface count descent. Click **Estimate** to recalculate the allowances after changing altitude.
+3. On atmospheric landings, **Direct atmospheric entry** skips the powered capture burn and keeps the descent allowance. Check that the ship can survive entry and slow down. The planner does not simulate heating, parachutes or drag.
+4. Add a start delay and any time spent at intermediate stops. A day is 21,600 game seconds. Adjust the reserve percentage. Compare the result with KSP's vacuum stages or choose **Use budget in Payload** to size a launcher for the trip.
+5. Check the burn and coast figures for every leg. For two nearly circular bodies around the same parent, the planner also estimates a departure time in universal seconds and whether the destination should lead or trail the starting body. Time at earlier stops shifts subsequent estimates.
+
+**Example.** From an 80 km Kerbin orbit to a 10 km Mun orbit, allow about 856 m/s for departure and 311 m/s for powered capture. The coast takes about 7.4 hours. Add the separate surface allowances to land. For a trip from the Mun to Ike the planner includes parking at Kerbin and Duna. Choose explicit intermediate stops if you want different parking altitudes.
+
+**Assumptions.** The planner reads the installed system's masses, radii and orbital elements. It estimates a circular, coplanar Hohmann transfer, then converts excess speeds to local parking-orbit burns using the energy equation. It assumes impulsive burns and no refuelling. It cannot predict thrust losses, plane changes, terrain clearance, aerobraking or gravity assists. It omits fixed windows for parent–moon routes, where the spacecraft's parking phase matters, and for inclinations over 10° or eccentricities of 0.15 or higher. Use **Drives** to cross between stars.
+
+At stock Kerbin's 80 km orbit, the default ascent allowance is 3,400 m/s and the descent allowance is 150 m/s with parachutes. Other defaults use an ideal surface-to-orbit transfer plus a rough 10% margin, raised to 40% for atmospheric launches. Replace them with flight data, especially on dense-atmosphere worlds. The stage comparison uses vacuum figures throughout, so check launch thrust and atmospheric performance independently.
+
 ## Verification
 
-Run `dotnet run --project tests/Workshop` from the repository root with .NET 10. Tests check 243 combinations of dimensions, face winding, closed seams, convex hull triangle budget, volume agreement, centroid, cost, lift and forward and inverse payload calculations.
+Run `dotnet run --project tests/Workshop` from the repository root with .NET 10. Tests check 243 combinations of dimensions, face winding, closed seams, convex hull triangle budget, volume agreement, centroid, cost, lift forward and inverse payload calculations, transfer costs, phase angles, waits, atmospheric return and multi-stop timing.
 
 A live KSP 1.12.5 test is still needed. In a test save, check mirrored placement, resizing, attachment fit, painting, variant changes, undo, craft reload and launch. Save two pinned assemblies as a workspace, reopen the editor, restore the cards and place a copy. Check all six views, then confirm stock stage totals agree at zero additional payload. Check the log for any missing stock models or collider warnings.

@@ -13,6 +13,59 @@ internal static class Program
         if (!condition) throw new Exception(message);
     }
 
+    private static void LandingTrainer()
+    {
+        var courses = LandingCourse.Courses;
+        Check(courses.Length == 3, "Three powered descent lessons");
+        foreach (var course in courses)
+        {
+            var free = new LandingModel(course);
+            free.Advance(0.5, false);
+            Check(free.Remaining == course.Fuel && free.Vertical < -course.Sink, course.Body + " free fall uses no fuel");
+            free.Advance(120, false);
+            Check(free.Result == Touchdown.Hard && free.Height == 0 && free.Elapsed < 20, "Impact intercept");
+            double impact = free.Elapsed;
+            free.Set(1, 5);
+            free.Advance(5, true);
+            Check(free.Elapsed == impact && !free.UsedCoach, "No control or time changes after impact");
+            var demo = new LandingModel(course);
+            demo.Advance(120, true);
+            Check(demo.Result == Touchdown.Landed && demo.Remaining > 0 && demo.UsedCoach, course.Body + " coach lands");
+            var frames = new LandingModel(course);
+            for (int i = 0; i < 240 && frames.Result == Touchdown.Flying; i++) frames.Advance(0.5, true);
+            Check(frames.Result == demo.Result && Math.Abs(frames.Remaining - demo.Remaining) < 1e-8 &&
+                Math.Abs(frames.Vertical - demo.Vertical) < 1e-8, "Stable fixed-step demonstration");
+            var solo = new LandingModel(course);
+            int index = Array.IndexOf(courses, course);
+            double coast = new[] { 5.0, 4.0, 1.5 }[index];
+            double burn = new[] { 3.0, 4.0, 5.0 }[index];
+            solo.Advance(coast, false);
+            solo.Set(index == 2 ? 0.97 : 1, new[] { 0, -7, 2 }[index]);
+            solo.Advance(burn, false);
+            solo.Set(solo.Hover, 0);
+            solo.Advance(120, false);
+            Check(!solo.UsedCoach && solo.Result == Touchdown.Landed && solo.Remaining > 0, course.Body + " flyable using half-second steps");
+        }
+        var craft = new LandingModel(courses[0]);
+        craft.Set(9, -90);
+        Check(craft.Throttle == 1 && craft.Tilt == -25, "Control limits");
+        craft.Advance(1, false);
+        Check(craft.Horizontal < 0 && Math.Abs(craft.Remaining - (craft.Course.Fuel - craft.Course.Force / LandingModel.ExhaustSpeed)) < 1e-8, "Tilt and mass flow");
+        craft.Set(1, 0);
+        craft.Advance(60, false);
+        Check(craft.Remaining == 0 && craft.Throttle == 0 && craft.Result == Touchdown.Departed, "Tank depletion and boundary");
+        craft = new LandingModel(courses[0]);
+        craft.Set(double.NaN, double.NaN);
+        craft.Advance(double.PositiveInfinity, false);
+        craft.Advance(-1, false);
+        Check(craft.Elapsed == 0 && craft.Tilt == 0 && craft.Throttle == 0, "Reject invalid simulation inputs");
+        Check(LandingModel.Classify(-2.5, 1.5, 8, -10, 10) == Touchdown.Landed, "Landing limits inclusive");
+        Check(LandingModel.Classify(-2.51, 1, 0, 0, 10) == Touchdown.Hard, "Vertical speed limit");
+        Check(LandingModel.Classify(-1, -1.51, 0, 0, 10) == Touchdown.Skid, "Lateral speed limit");
+        Check(LandingModel.Classify(-1, 0, -8.01, 0, 10) == Touchdown.Tipped, "Tilt limit");
+        Check(LandingModel.Classify(-1, 0, 0, 10.01, 10) == Touchdown.Missed, "Pad limit");
+    }
+
     private static void FlightSchool()
     {
         var log = new Expedition();
@@ -118,6 +171,7 @@ internal static class Program
     static void Main()
     {
         FieldSites();
+        LandingTrainer();
         FlightSchool();
         Instruments();
         var log = new Expedition();

@@ -88,15 +88,80 @@ internal static class Program
         Check(four.Calculate() && four.Tilt < 10, "tall structure");
     }
 
+    private static double AreaSquared(ArcPoint a, ArcPoint b, ArcPoint c)
+    {
+        double x = b.X - a.X, y = b.Y - a.Y, z = b.Z - a.Z;
+        double u = c.X - a.X, v = c.Y - a.Y, w = c.Z - a.Z;
+        double i = y * w - z * v, j = z * u - x * w, k = x * v - y * u;
+        return i * i + j * j + k * k;
+    }
+
+    private static void Centrifuge()
+    {
+        var build = new BaseLayout();
+        build.Add("FarboundHearth", null);
+        build.Add("FBGenerator", null);
+        build.Add("FBArc", "false");
+        build.Dispatch(false, true);
+        Check(build.Arcs == 1 && build.Deployed == 0 && !build.Spinning, "stowed at launch");
+        Check(build.Bonus("Habitat") == 0 && build.Used == 0, "stowed draws no power");
+        var orbit = new BaseLayout();
+        orbit.Add("FBArc", "True");
+        orbit.Add("FBGenerator", null);
+        orbit.Dispatch(false, true);
+        Check(!orbit.Spinning, "no Hearth");
+        orbit.Add("FarboundHearth", null);
+        orbit.Dispatch(true, true);
+        Check(!orbit.Spinning && orbit.Bonus("Habitat") == 0, "surface interlock");
+        orbit.Dispatch(false, false);
+        Check(!orbit.Spinning, "unbound orbit");
+        orbit.Dispatch(false, true);
+        Check(orbit.Spinning && orbit.Used == 3 && orbit.Required == 3, "bus allocation");
+        Check(orbit.Bonus("Habitat") == 2 && orbit.Bonus("Greenhouse") == 1, "resident benefits");
+        orbit.Add("FBAssembly", null);
+        orbit.Dispatch(false, true);
+        Check(orbit.Required == 7 && orbit.Used == 4 && !orbit.Spinning, "fixed loads priority");
+        Check(orbit.Bonus("Habitat") == 0 && orbit.Bonus("Greenhouse") == 0, "no phantom power");
+        orbit.Add("FBGenerator", null);
+        orbit.Add("FBQuarters", null);
+        orbit.Add("FBQuarters", null);
+        orbit.Dispatch(false, true);
+        Check(orbit.Spinning && orbit.Bonus("Habitat") == 3, "restored power with level cap");
+        orbit.Add("FBArc", "true");
+        orbit.Dispatch(false, true);
+        Check(!orbit.Spinning && orbit.Bonus("Habitat") == 2, "docked dual rotor interlock");
+        Check(ArcGeometry.Overlaps(5, 0, 0, .2, .2, .2), "spoke clearance");
+        Check(ArcGeometry.Overlaps(8.4, .8, 0, .3, .1, .1), "grazing rim");
+        Check(!ArcGeometry.Overlaps(6, 2, 1, .2, .5, .4), "axial clearance");
+        Check(!ArcGeometry.Overlaps(0, 0, 0, .3, .3, .3), "inside hub");
+        Check(!ArcGeometry.Overlaps(8, 0, 8, .4, .4, .4), "outside disk");
+        var mesh = ArcGeometry.Build();
+        bool envelope = true, nonzero = true;
+        int paints = 0;
+        foreach (ArcFace face in mesh)
+        {
+            paints |= 1 << face.Paint;
+            nonzero &= AreaSquared(face.A, face.B, face.C) > 1e-12 && AreaSquared(face.A, face.C, face.D) > 1e-12;
+            foreach (ArcPoint p in new[] { face.A, face.B, face.C, face.D })
+                envelope &= ArcGeometry.Overlaps(p.X, p.Y, p.Z, 0, 0, 0);
+        }
+        Check(mesh.Count > 1000 && mesh.Count * 4 < 65536, "renderable mesh");
+        Check(nonzero, "nondegenerate geometry");
+        Check(envelope, "clearance contains all vertices");
+        Check(paints == 63, "palette coverage");
+    }
+
     public static void Main()
     {
         string config = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Sections.cfg"));
         foreach (string name in new[] { "FBQuarters", "FBServiceDrum", "FBAssembly", "FBGenerator",
-                                        "FBHarvester", "FBMooring", "FBSpine", "FBPier" })
+                                        "FBHarvester", "FBMooring", "FBSpine", "FBPier", "FBArc" })
             Check(config.Contains("@name = " + name), "part definition " + name);
         Check(config.Contains("name = FarboundBay"), "service drum module");
+        Check(config.Contains("name = FarboundCentrifuge") && config.Contains("deployed = false"), "stowed prefab");
         Services();
         Supports();
+        Centrifuge();
         Console.WriteLine("Architecture: " + count + " checks passed.");
     }
 }

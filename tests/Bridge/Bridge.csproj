@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Bridge/YardMath.cs" Link="YardMath.cs" />
+    <Compile Include="../../src/Bridge/FarboundExtensions.cs" Link="FarboundExtensions.cs" />
   </ItemGroup>
 </Project>

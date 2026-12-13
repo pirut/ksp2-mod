@@ -72,6 +72,22 @@ internal static class Tests
         Expect(!yard.Release(cost, yard.Finish, () => true) && yard.Banked == 0);
         Expect(new YardAccount(-1, double.NaN).Banked == 0);
         Expect(new YardAccount(int.MaxValue).Banked == YardMath.MaxKits);
-        Console.WriteLine("Shipyard passed " + passed + " checks.");
+        bool drew = false;
+        var token = FarboundExtensions.Register("test", "Report", () => drew = true, () => "Ready");
+        var snapshot = FarboundExtensions.Snapshot;
+        Expect(snapshot.Length == 1 && snapshot[0].Summary() == "Ready");
+        snapshot[0].Draw();
+        Expect(drew);
+        try { FarboundExtensions.Register("test", "Duplicate", () => {}); Expect(false); }
+        catch (ArgumentException) { passed++; }
+        try { FarboundExtensions.Register("invalid", "<mark>", () => {}); Expect(false); }
+        catch (ArgumentException) { passed++; }
+        token.Dispose();
+        token.Dispose();
+        Expect(FarboundExtensions.Snapshot.Length == 0 && snapshot[0].Disposed);
+        using (FarboundExtensions.Register("test", "Reopened", () => {}))
+            Expect(FarboundExtensions.Snapshot[0].Title == "Reopened");
+        Expect(FarboundExtensions.Snapshot.Length == 0);
+        Console.WriteLine("Shipyard and extensions passed " + passed + " checks.");
     }
 }

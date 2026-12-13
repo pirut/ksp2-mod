@@ -14,6 +14,27 @@ A flight that falls short can try again. If you lost the tracked pod, stop pract
 
 **Follow my flight** selects advice for the current situation. The arrows let you browse nine lessons from construction through interstellar planning. The orbit lesson estimates a prograde circularization burn at apoapsis. It assumes a two-body orbit and an instantaneous burn above the air. The pilot still has to allow for finite burn time, terrain and changes of sphere of influence.
 
+## Landing simulator
+
+Open **Explore → Flight school → Landing simulator** for a self-contained powered descent exercise. You can do this from the space center without launching anything. If you are already flying, open the window and pause KSP yourself before practicing. The training clock can run while game time is stopped. Some pause menus may cover the controls. If that happens, use the trainer from the space center.
+
+The simulator has its own craft, clock and fuel. Its controls leave your vessel, science balance, save, game pause state and warp setting alone. **Pause sim** stops only the exercise. For a safe pause during a live flight, use the game's pause control.
+
+| Course | Starting altitude | Initial motion | What to practice |
+| --- | ---: | --- | --- |
+| Minmus | 65 m | 7 m/s down | Brake without bouncing upward in low gravity. |
+| Mun | 118 m | 12 m/s down and 3.5 m/s right | Tilt left to arrest drift, then level out. |
+| Tylo | 140 m | 22 m/s down and 3 m/s left | Balance late braking with a short fuel reserve. |
+
+1. Select a course and choose **Show me** to watch an assisted approach. **Take over** gives you the controls at any point. Only solo landings count toward the session's best remaining fuel.
+2. Choose **Retry** for a fresh attempt. Set power and tilt, then use **Fly at 1/2x** for continuous practice or **Step 0.5 s** to advance one interval. Positive tilt pushes right. **Hover** sets the thrust needed to balance gravity at the current mass when level. It does not cancel existing speed. **Level** zeroes the tilt.
+3. Watch the ground track, drift and orange braking cue. That cue estimates how much vertical distance full upright thrust would need to remove your current downward speed. Leave margin for any tilt and check the fuel gauge.
+4. Land on the green bar at no more than 2.5 m/s down, 1.5 m/s sideways and 8 degrees of tilt. The simulator explains missed approaches and hard impacts.
+
+**Try this on Minmus.** Start from Retry, leave thrust off and step ten times. Select Full and step six more times. Select Hover and step until touchdown. The craft should land near 2 m/s with roughly 4.1 kg left. On the next attempt, see how changing the braking time by half a second changes the result.
+
+The exercise uses a two-dimensional tangent plane, rounded stock surface gravity and radius, inverse-square gravity with altitude, a 1,000 kg dry mass and a constant 280 s specific impulse. It accounts for fuel consumption, changing acceleration and impact within a physics step. The ground is level and attitude changes are instantaneous. The simulator omits terrain collisions above the pad, atmospheric forces and real vessel control lag. It is a teaching model.
+
 ## Campaign
 
 The campaign includes **11 primary missions, 30 side missions and 4 additional interstellar goals**. Fly them in any order. Each completed mission moves to **Completed** and pays once in that save. Changing vessels does not reset the campaign. Some objectives require the player to fly the relevant vessel while the condition is true. The observer checks the active command vessel about every 0.4 real seconds. Brief encounters can be missed at high warp.
@@ -77,8 +98,8 @@ With ModuleManager, search the editor for **Farbound**. These nine experiments u
 
 ## Verification
 
-Run `dotnet run --project tests/Exploration` from the repository root with .NET 10. This exercises the campaign, practice, charge checks, archive deduplication, transfer and recovery conditions, save round trips and instrument definitions. It also checks site eligibility, power costs, bearings at the date line, polar coordinates, mirrored biome maps and one-time rewards. After building the optional terrain, run `python3 tests/Exploration/check_sites.py` to verify all six geological pins against the generated biome pixels. These tests do not simulate Unity or apply ModuleManager patches.
+Run `dotnet run --project tests/Exploration` from the repository root with .NET 10. This exercises the campaign, practice, charge checks, archive deduplication, transfer and recovery conditions, save round trips and instrument definitions. It checks coached and unassisted landings on all three courses, impact speed, drift, tilt, fuel loss and retry boundaries. It also checks site eligibility, power costs, bearings at the date line, polar coordinates, mirrored biome maps and one-time rewards. After building the optional terrain, run `python3 tests/Exploration/check_sites.py` to verify all six geological pins against the generated biome pixels. These tests do not simulate Unity or apply ModuleManager patches.
 
-For an in-game check, start a disposable Science save and fly the practice lesson. Verify that debrief increments R&D once and that a quicksave and reload preserves the balance. In Sandbox, check all nine parts in the editor. In Science, run the radiometer on the launch pad, recover its data and check Peer review. Take a probe out of contact, store an orbital mosaic, restore the link and confirm it arrives once. Dock two pods, transfer a lunar core, undock and confirm only the receiving part earns credit on its return. With the optional systems installed, verify a second star is selectable and its interstellar missions appear. Fly over Nerine, collect a mosaic, locate Harbor Crescent, land in its biome and confirm the investigation unlocks its field note exactly once.
+For an in-game check, run the Minmus step exercise from the space center. Repeat with a disposable flight paused, verify real altitude, fuel and warp stay unchanged and confirm the live flight resumes normally. Start a disposable Science save and fly the practice lesson. Verify that debrief increments R&D once and that a quicksave and reload preserves the balance. In Sandbox, check all nine parts in the editor. In Science, run the radiometer on the launch pad, recover its data and check Peer review. Take a probe out of contact, store an orbital mosaic, restore the link and confirm it arrives once. Dock two pods, transfer a lunar core, undock and confirm only the receiving part earns credit on its return. With the optional systems installed, verify a second star is selectable and its interstellar missions appear. Fly over Nerine, collect a mosaic, locate Harbor Crescent, land in its biome and confirm the investigation unlocks its field note exactly once.
 
-This build uses the stock tech tree, science dialog and facilities. Its flight lessons run alongside real flights. It supplies original objectives and field readings. New facility scenes, separate tutorial simulations, custom EVA animations and a replacement R&D tree are outside this module.
+This build uses the stock tech tree, science dialog and facilities. The guided first flight watches a real vessel, while the landing simulator runs independently in the panel. New facility scenes, custom EVA animations and a replacement R&D tree are outside this module.

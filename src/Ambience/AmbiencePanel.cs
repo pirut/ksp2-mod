@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Farbound
@@ -6,9 +7,9 @@ namespace Farbound
     public static class AmbiencePanel
     {
         // Session options deliberately default to silence and do not touch game settings.
-        internal static bool Music, Wind, Bells, Captions, Construction, Connections;
+        internal static bool Music, Wind, Engines, Bells, Captions, Construction, Connections, Reflection;
         internal static float Volume = 0.35f;
-        internal static bool Audio { get { return (Music || Wind || Bells) && Volume > 0; } }
+        internal static bool Audio { get { return (Music || Wind || Engines || Bells) && Volume > 0; } }
 
         public static string Status()
         {
@@ -16,7 +17,7 @@ namespace Farbound
                 return Construction || Connections ? "Assembly feedback on" : "Assembly feedback off";
             FarboundAmbience live = FarboundAmbience.Instance;
             if (live == null) return "Flight audio";
-            if (!Audio && !Captions) return "Flight audio off";
+            if (!Audio && !Captions && !Reflection) return "Flight effects off";
             return live.NowPlaying;
         }
 
@@ -32,14 +33,20 @@ namespace Farbound
             if (live != null) live.Meters();
             Music = GUILayout.Toggle(Music, "  Adaptive score");
             Wind = GUILayout.Toggle(Wind, "  Wind from airspeed and density");
+            Engines = GUILayout.Toggle(Engines, "  Engine rumble and exhaust");
             Bells = GUILayout.Toggle(Bells, "  Chimes for staging and flight events");
             Captions = GUILayout.Toggle(Captions, "  Show event captions in flight");
+            if (live != null && (Engines || Captions)) GUILayout.Label(live.ThrustStatus);
             GUILayout.Space(6);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Mix   " + Mathf.RoundToInt(Volume * 100) + "%", GUILayout.Width(105));
             Volume = GUILayout.HorizontalSlider(Volume, 0, 1);
             GUILayout.EndHorizontal();
-            GUILayout.Label("KSP's music, ambience and interface sliders also apply. The stock score keeps playing. Choices last until you quit KSP.");
+            GUILayout.Label("KSP's music, ambience, spacecraft and interface sliders also apply. The stock score keeps playing. Choices last until you quit KSP.");
+            GUILayout.Space(6);
+            GUILayout.Label("EXTERIOR LIGHT");
+            Reflection = GUILayout.Toggle(Reflection, "  Reflected light from planets and moons");
+            if (Reflection && live != null) GUILayout.Label(live.ReflectionStatus);
             if (live == null) return;
             if (live.Failed)
                 GUILayout.Label("Audio output unavailable. Captions still work. Check KSP.log for details.");
@@ -53,6 +60,22 @@ namespace Farbound
     {
         internal static FarboundAmbience Instance { get; private set; }
         private readonly CountdownTracker count = new CountdownTracker();
+        private readonly ReflectedLight reflection = new ReflectedLight();
+        private readonly EngineNotice notice = new EngineNotice();
+        private readonly List<ModuleEngines> engines = new List<ModuleEngines>();
+        private float nextScan, nextSample;
+        private int partCount;
+        private double thrust;
+        internal string ThrustStatus
+        {
+            get
+            {
+                if (vessel == null) return "Waiting for vessel";
+                if (vessel.packed) return "Engine layer paused during packed flight";
+                return "Engine thrust   " + thrust.ToString("N2") + " kN";
+            }
+        }
+        internal string ReflectionStatus { get { return reflection.Status; } }
         internal string Last { get; private set; }
         internal bool Failed { get; private set; }
         internal string NowPlaying
@@ -109,6 +132,7 @@ namespace Farbound
             GameEvents.onStageActivate.Remove(Stage);
             if (Instance == this) Instance = null;
             StopAudio();
+            ResetEffects();
             vessel = null;
             world = null;
             count.Observe(-1);
@@ -140,6 +164,7 @@ namespace Farbound
             if (Failed) return;
             if (score == null) score = new FlightSound();
             float gain = AmbiencePanel.Volume * GameSettings.MASTER_VOLUME;
+            score.Engine.Set(thrust, vessel.atmDensity, AmbiencePanel.Engines ? gain * GameSettings.SHIP_VOLUME : 0);
             score.Set(mood, world.flightGlobalsIndex,
                 AmbiencePanel.Music ? gain * GameSettings.MUSIC_VOLUME : 0,
                 AmbiencePanel.Wind ? gain * GameSettings.AMBIENCE_VOLUME * airflow : 0,
@@ -185,8 +210,61 @@ namespace Farbound
         private void Stage(int index)
         {
             if (vessel == null || vessel != FlightGlobals.ActiveVessel) return;
+            nextScan = nextSample = 0;
             if (AmbiencePanel.Bells || AmbiencePanel.Captions)
                 Show(FlightChime.Stage, "Stage " + index + " activated");
+        }
+
+        private void ResetEffects()
+        {
+            reflection.Clear();
+            engines.Clear();
+            nextScan = nextSample = 0;
+            thrust = 0;
+            notice.Reset();
+        }
+
+        private void SampleEngines(Vessel active)
+        {
+            if ((!AmbiencePanel.Engines && !AmbiencePanel.Captions) || active.packed || active.isEVA)
+            {
+                if (engines.Count > 0) engines.Clear();
+                nextScan = nextSample = 0;
+                thrust = 0;
+                notice.Reset();
+                return;
+            }
+            float now = Time.unscaledTime;
+            if (now < nextSample) return;
+            nextSample = now + 0.075f;
+            if (now >= nextScan || partCount != active.parts.Count)
+            {
+                nextScan = now + 2;
+                engines.Clear();
+                partCount = active.parts.Count;
+                for (int i = 0; i < partCount; ++i)
+                {
+                    Part part = active.parts[i];
+                    if (part == null || part.Modules == null) continue;
+                    for (int j = 0; j < part.Modules.Count; ++j)
+                    {
+                        ModuleEngines engine = part.Modules[j] as ModuleEngines;
+                        if (engine != null) engines.Add(engine);
+                    }
+                }
+            }
+            thrust = 0;
+            for (int i = 0; i < engines.Count; ++i)
+            {
+                ModuleEngines engine = engines[i];
+                if (engine == null || !engine.isEnabled || !engine.EngineIgnited || engine.flameout ||
+                    engine.part == null || engine.part.vessel != active) continue;
+                if (engine.finalThrust > 0 && !float.IsInfinity(engine.finalThrust)) thrust += engine.finalThrust;
+            }
+            int change = notice.Observe(thrust, now);
+            if (change != 0 && AmbiencePanel.Captions)
+                ScreenMessages.PostScreenMessage(change > 0 ? "Engine thrust detected" : "Engine thrust ended",
+                    1.3f, ScreenMessageStyle.UPPER_RIGHT);
         }
 
         private static FlightMood Detect(Vessel ship)
@@ -212,6 +290,7 @@ namespace Farbound
             if (active == null || !active.loaded || active.mainBody == null)
             {
                 if (score != null) StopAudio();
+                ResetEffects();
                 count.Observe(-1);
                 vessel = null;
                 world = null;
@@ -231,6 +310,7 @@ namespace Farbound
             {
                 Last = null;
                 count.Observe(-1);
+                ResetEffects();
             }
             FlightMood current = Detect(active);
             FlightChime cue = switched ? FlightChime.Silent :
@@ -239,6 +319,9 @@ namespace Farbound
             world = active.mainBody;
             mood = current;
             airflow = !active.packed && active.atmDensity > 0 ? SoundMap.Wind(active.dynamicPressurekPa) : 0;
+            if (AmbiencePanel.Reflection) reflection.Update(active);
+            else reflection.Clear();
+            SampleEngines(active);
             Mix();
             if (score != null && AmbiencePanel.Bells) score.Cue(count.Observe(FarboundFlightDeck.CurrentCount));
             else count.Observe(-1);

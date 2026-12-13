@@ -4,7 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Farbound;
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
     private static void Check(bool success, string detail)
@@ -114,6 +114,7 @@ internal static class Program
         Check(!BenchRules.ValidTitle(new string('a', 37)), "Workspace length");
         WingChecks();
         PayloadChecks();
-        Console.WriteLine("Workshop passed. 243 wing geometries, hulls and payload estimates ({0} checks).", checks);
+        TripChecks();
+        Console.WriteLine("Workshop passed. 243 wing geometries, hulls, payloads and trip estimates ({0} checks).", checks);
     }
 }

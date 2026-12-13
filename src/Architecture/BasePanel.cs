@@ -36,7 +36,7 @@ namespace Farbound
 
     public static class BasePanel
     {
-        private static readonly string[] Screens = { "Sections", "Drums", "Stability" };
+        private static readonly string[] Screens = { "Sections", "Drums", "Stability", "Arc" };
         private static readonly Dictionary<Vessel, BaseLayout> cache = new Dictionary<Vessel, BaseLayout>();
         private static int cacheFrame = -1, page;
         private static bool surface = true;
@@ -47,6 +47,18 @@ namespace Farbound
         public static int GetBonus(Vessel vessel, string facility)
         {
             if (vessel == null || string.IsNullOrEmpty(facility)) return 0;
+            BaseLayout layout = Layout(vessel);
+            return layout.Hearths > 0 ? layout.Bonus(facility) : 0;
+        }
+
+        internal static void Invalidate() { cache.Clear(); }
+
+        internal static bool StableOrbit(Vessel vessel) =>
+            vessel != null && vessel.situation == Vessel.Situations.ORBITING && vessel.orbit != null &&
+            vessel.mainBody != null && vessel.orbit.PeA > vessel.mainBody.atmosphereDepth;
+
+        internal static BaseLayout Layout(Vessel vessel)
+        {
             if (Time.frameCount != cacheFrame)
             {
                 cache.Clear();
@@ -58,30 +70,35 @@ namespace Farbound
                 layout = ScanVessel(vessel);
                 cache.Add(vessel, layout);
             }
-            return layout.Hearths > 0 ? layout.Bonus(facility) : 0;
+            return layout;
         }
 
         private static BaseLayout ScanVessel(Vessel vessel)
         {
             bool landed = vessel.situation == Vessel.Situations.LANDED || vessel.situation == Vessel.Situations.PRELAUNCH;
-            if (vessel.loaded && vessel.parts != null) return Scan(vessel.parts, landed);
+            if (vessel.loaded && vessel.parts != null) return Scan(vessel.parts, landed, StableOrbit(vessel));
             var layout = new BaseLayout();
             if (vessel.protoVessel == null || vessel.protoVessel.protoPartSnapshots == null) return layout;
             foreach (ProtoPartSnapshot part in vessel.protoVessel.protoPartSnapshots)
             {
                 if (part == null) continue;
                 string duty = null;
-                if (part.partName == BaseLayout.Bay && part.modules != null)
+                if ((part.partName == BaseLayout.Bay || part.partName == BaseLayout.Arc) && part.modules != null)
                     foreach (ProtoPartModuleSnapshot module in part.modules)
-                        if (module != null && module.moduleName == nameof(FarboundBay) && module.moduleValues != null)
+                    {
+                        if (module == null || module.moduleValues == null) continue;
+                        if (module.moduleName == nameof(FarboundBay))
                             duty = module.moduleValues.GetValue("assignment");
+                        if (module.moduleName == nameof(FarboundCentrifuge))
+                            duty = module.moduleValues.GetValue("deployed");
+                    }
                 layout.Add(part.partName, duty);
             }
-            layout.Dispatch(landed);
+            layout.Dispatch(landed, StableOrbit(vessel));
             return layout;
         }
 
-        private static BaseLayout Scan(List<Part> parts, bool landed)
+        private static BaseLayout Scan(List<Part> parts, bool landed, bool orbit = false)
         {
             var layout = new BaseLayout();
             foreach (Part part in parts)
@@ -89,9 +106,15 @@ namespace Farbound
                 if (part == null || part.partInfo == null) continue;
                 FarboundBay bay = part.partInfo.name == BaseLayout.Bay ?
                     part.FindModuleImplementing<FarboundBay>() : null;
-                layout.Add(part.partInfo.name, bay == null ? null : bay.assignment);
+                string duty = bay == null ? null : bay.assignment;
+                if (part.partInfo.name == BaseLayout.Arc)
+                {
+                    FarboundCentrifuge arc = part.FindModuleImplementing<FarboundCentrifuge>();
+                    if (arc != null && arc.deployed) duty = "true";
+                }
+                layout.Add(part.partInfo.name, duty);
             }
-            layout.Dispatch(landed);
+            layout.Dispatch(landed, orbit);
             return layout;
         }
 
@@ -124,10 +147,11 @@ namespace Farbound
             if (editor) surface = GUILayout.Toolbar(surface ? 0 : 1, new[] { "Surface design", "Orbital design" }) == 0;
             bool ground = editor ? surface : FlightGlobals.ActiveVessel.situation == Vessel.Situations.LANDED ||
                                              FlightGlobals.ActiveVessel.situation == Vessel.Situations.PRELAUNCH;
-            BaseLayout layout = Scan(parts, ground);
+            BaseLayout layout = editor ? Scan(parts, ground) : Layout(FlightGlobals.ActiveVessel);
             page = GUILayout.Toolbar(page, Screens);
             if (page == 0) Inventory(layout, ground);
             else if (page == 1) Duties(parts, editor);
+            else if (page == 3) Arcs(parts, layout, editor);
             else if (ground) Stability(parts, editor);
             else GUILayout.Label("Surface stability applies to landers. Brace long orbital spans before maneuvers.");
         }
@@ -153,9 +177,39 @@ namespace Farbound
             for (int i = 0; i < BaseLayout.Facilities.Length; i++)
                 if (layout.Installed[i] > 0)
                     GUILayout.Label(BaseLayout.Facilities[i] + "    " + layout.Active[i] + " / " + layout.Installed[i]);
+            if (layout.Arcs > 0)
+                GUILayout.Label("Arc    " + (layout.Spinning ? "Online" : "Offline") + "    " + layout.Deployed +
+                                " / " + layout.Arcs + " deployed");
             if (!ground && layout.Installed[2] > 0) GUILayout.Label("The harvester requires solid ground.");
             GUILayout.Label("Permanent and attached facilities share a limit of three levels, or one shipyard.");
             GUILayout.Label("Commission the Hearth in Colonies. Only physically connected sections contribute. Dock a new branch or undock one to change capacity.");
+        }
+
+        private static void Arcs(List<Part> parts, BaseLayout layout, bool editor)
+        {
+            GUILayout.Label("Arc orbital centrifuge    4 rpm    3 MW");
+            GUILayout.Label("Leave a clear disk 16.4 m wide and 1.8 m tall around the stack axis.");
+            if (layout.Arcs == 0)
+            {
+                GUILayout.Label("Add a Farbound Arc in Utility. Launch stowed and deploy in stable orbit.");
+                return;
+            }
+            GUILayout.Label("One powered Arc adds up to eight beds and four meals per shift. Keep clear of visiting craft.");
+            if (editor) GUILayout.Label("Preview only. Launches stowed. Spare power before deployment    " +
+                                        (layout.Available - layout.Used) + " MW");
+            int i = 0;
+            foreach (Part p in parts)
+            {
+                if (p == null || p.partInfo == null || p.partInfo.name != BaseLayout.Arc) continue;
+                FarboundCentrifuge arc = p.FindModuleImplementing<FarboundCentrifuge>();
+                if (arc == null) continue;
+                GUILayout.Label("Arc " + (++i) + "    " + arc.Report(layout, editor));
+                if (editor)
+                {
+                    if (GUILayout.Button(arc.Preview ? "Hide preview" : "Preview ring")) arc.TogglePreview();
+                }
+                else if (GUILayout.Button(arc.deployed ? "Stow ring" : "Deploy ring")) arc.ToggleDeployment();
+            }
         }
 
         private static void Duties(List<Part> parts, bool editor)

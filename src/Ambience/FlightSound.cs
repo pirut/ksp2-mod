@@ -66,6 +66,7 @@ namespace Farbound
         private static readonly int[] Transpose = { 0, -2, 3, 5, -3, 2, 7 };
         private readonly Voice[] voices = new Voice[16];
         private readonly Voice[] bells = new Voice[4];
+        internal readonly Exhaust Engine = new Exhaust();
         private int next, bell, pulse, untilPulse, cue;
         private volatile int body, mood;
         private volatile float targetScore, targetWind, targetCue, peakLeft, peakRight;
@@ -212,6 +213,7 @@ namespace Farbound
         internal void Render(float[] output)
         {
             Ring((FlightChime)Interlocked.Exchange(ref cue, 0));
+            bool exhaust = Engine.BeginBuffer();
             float music = targetScore, air = targetWind, chime = targetCue;
             float maxLeft = 0, maxRight = 0;
             for (int i = 0; i < output.Length - 1; i += 2)
@@ -229,8 +231,11 @@ namespace Farbound
                 float breeze = wind > 0.00001f ? AirNoise() * wind : 0;
                 float cl = 0, cr = 0;
                 for (int j = 0; j < bells.Length; j++) bells[j].Add(ref cl, ref cr);
-                output[i] = Limit(l * score + cl * tone + breeze);
-                output[i + 1] = Limit(r * score + cr * tone + breeze);
+                l = l * score + cl * tone + breeze;
+                r = r * score + cr * tone + breeze;
+                if (exhaust) Engine.Add(ref l, ref r);
+                output[i] = Limit(l);
+                output[i + 1] = Limit(r);
                 maxLeft = Math.Max(maxLeft, Math.Abs(output[i]));
                 maxRight = Math.Max(maxRight, Math.Abs(output[i + 1]));
             }

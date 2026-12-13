@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Architecture/BaseLayout.cs" Link="BaseLayout.cs" />
+    <Compile Include="../../src/Architecture/ArcGeometry.cs" Link="ArcGeometry.cs" />
     <None Include="../../GameData/Farbound/Architecture/Sections.cfg" Link="Sections.cfg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

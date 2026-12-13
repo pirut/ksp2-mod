@@ -141,7 +141,7 @@ namespace Farbound
                 "FBKite", "FBTern", "FBVault3", "FBVault16", "FBRook", "FBHydrogen16", "FBHydrogen72",
                 "FBSieve", "FBBloom", "FBQuartz", "FBPrism", "FBCoda", "FBLeaf", "FBGrove",
                 "FBDuplex", "FBClimb", "FBIngot", "FBWisp", "FBQuarters", "FBServiceDrum", "FBGenerator",
-                "FBHarvester", "FBAssembly", "FBSpine", "FBPier", "FBMooring" })
+                "FBHarvester", "FBAssembly", "FBSpine", "FBPier", "FBMooring", "FBArc" })
                 CheckPart(parts, name);
 
             if (modules.ContainsKey("Kerbalism") && !parts.Exists(p => p != null && p.name != null && Instruments.ContainsKey(p.name)))
@@ -193,6 +193,7 @@ namespace Farbound
                            p.Modules.Contains("ModuleLiftingSurface") ? "ok" : "module";
                 case "FarboundHearth": return Tank(p, "FarboundKits");
                 case "FarboundCourier": return Tank(p, "FarboundManifest", "FarboundKits");
+                case "FBArc": return p.Modules.Contains("FarboundCentrifuge") ? "ok" : "module";
                 case "FBQuarters": return p.CrewCapacity >= 4 ? "ok" : "seats";
                 case "FBServiceDrum": return p.Modules.Contains("FarboundBay") ? "ok" : "module";
                 case "FBGenerator": return Tank(p, "ElectricCharge");

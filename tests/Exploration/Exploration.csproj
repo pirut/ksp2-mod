@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../GameData/Farbound/Exploration/Instruments.cfg" Link="Instruments.cfg" CopyToOutputDirectory="PreserveNewest"/>
+    <Compile Include="../../src/Exploration/LandingModel.cs" Link="LandingModel.cs"/>
     <Compile Include="../../src/Exploration/FieldSite.cs" Link="FieldSite.cs"/>
     <Compile Include="../../src/Exploration/Expedition.cs" Link="Expedition.cs"/>
   </ItemGroup>

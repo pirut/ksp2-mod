@@ -1,14 +1,51 @@
 # Farbound
 
-An independent expansion for **Kerbal Space Program 1.12.5**. Start with a crewed industrial lander, establish a surface outpost, fly a supply route, and use the materials to build your next vessel in orbit. Two new star systems give that infrastructure a destination.
+**A KSP 1.12.5 expansion for building settlements and flying to other stars.** Establish an industrial outpost, prove a freight route with a flight, then use the supplies to build a ship in orbit. Where you land your first refinery changes what you can build next.
 
-**Development preview.** Implementation and integration testing are in progress. The source checkout requires a build. Keep a separate test install and save.
+**0.1.0 preview** · [Windows setup](#install-on-windows) · [First flight](docs/Exploration.md) · [What works and what remains](docs/Coverage.md) · [Source research](docs/Promises.md)
 
-- [Project goal and acceptance checks](docs/Goal.md)
-- [KSP 2 feature research and sources](docs/Promises.md)
+This is an early, unofficial mod. The combined plugin has compiled against the 1.12.5 API. Live launches, save compatibility, world loading, audio and multiplayer have yet to be verified. Use a fresh sandbox in a separate copy of KSP. Keep existing saves and installations untouched.
 
-## Compile from source
+## Install on Windows
 
-Use Python 3 and the .NET 10 SDK. Run `python3 tools/references.py` to verify and extract the [KSP reference assemblies](https://github.com/KSPModdingLibs/KSPLibs), then `dotnet build Farbound.csproj -c Release`. Alternatively, pass `-p:KspManaged="/path/to/Managed"` to build with your own KSP 1.12.5 managed assemblies.
+Use a **built ZIP**. The green Code button downloads source without a DLL or generated terrain. The package contains only Farbound. Install dependencies separately through [CKAN](https://github.com/KSP-CKAN/CKAN/releases) or their project pages.
 
-Farbound is a community project. It is unaffiliated with the developers and publishers of Kerbal Space Program.
+| Choose one archive | Install alongside it | Contents |
+| --- | --- | --- |
+| **Farbound-0.1.0-full.zip** | [ModuleManager](https://github.com/sarbian/ModuleManager/releases) and [Kopernicus](https://github.com/Kopernicus/Kopernicus/releases) for 1.12.5 with all dependencies | Core plus two stars, seven planets and moons, a long-range relay and optional cloud maps |
+| **Farbound-0.1.0-core.zip** | ModuleManager | Original planetary system with 39 added parts, settlement industry, fabrication, research, audio, editor and flight tools |
+
+1. Find the KSP folder containing `KSP_x64.exe`. In Steam, open the game's **Manage → Browse local files**. Copy the game folder to a separate test location and make that copy your CKAN instance. Install the dependencies for your chosen archive.
+2. Extract the ZIP. Copy the **Farbound** folder from inside its **GameData** directory into the copy's **GameData**. Confirm that `GameData\Farbound\Plugins\Farbound.dll` exists. Do not nest two GameData folders or overwrite Squad.
+3. Run the copy's `KSP_x64.exe` and create a new Sandbox save. Click the teal orbit icon or press **Ctrl + Shift + B**. With the full build, confirm that Oriven and Caldris appear in the Tracking Station before playing.
+4. For a short test, open **Explore → Flight school → Landing simulator**. Pick Minmus and try the guided descent. Then build a small stock rocket and take the [practice flight](docs/Exploration.md).
+5. For a first colony, launch a crewed **Farbound Hearth**, land off the pad or establish a stable orbit, and select **Colonies → Establish site**. Your first 40 remaining kits can pay for a shipyard and greenhouse. File a small probe from **Shipyard** in the VAB to try a local build.
+
+Optional additions include [Luna Multiplayer](docs/Multiplayer.md) for shared expeditions and [EVE Redux](docs/Worlds.md#optional-cloud-layers) for cloud layers. Leave both out for the first single-player check. If a dependency fails, exit before opening any save that relies on it. To remove Farbound, discard the separate test installation or remove only its Farbound folder and stop using saves containing its parts or worlds.
+
+## Flight manual
+
+| Where to start | What to try |
+| --- | --- |
+| [Design](docs/Workshop.md) | Shape wings, tint parts, inspect six projections, reuse saved assemblies and compare a trip budget to your stages. |
+| [Explore](docs/Exploration.md) | Fly 11 primary missions, 30 side missions and four interstellar goals. Investigate 13 sites and recover physical samples. |
+| [Flight](docs/Flight.md) and [Audio](docs/Ambience.md) | Inspect a finite burn, pin telemetry, practice a countdown and enable the optional score, captions and reflected light. |
+| [Colonies](docs/Settlements.md) and [Base assembly](docs/Architecture.md) | Connect habitat sections, commission a spinning ring, run a foundry and demonstrate a freight route. |
+| [Shipyard](docs/Shipyard.md) and [Industry](docs/Industry.md) | Fabricate a vessel, refine new propellants and balance energy and cooling. |
+| [Drives](docs/Propulsion.md) and [Worlds](docs/Worlds.md) | Plan braking, execute a long burn under standard warp and explore six landable worlds. |
+| [Friends](docs/Multiplayer.md) | Join a trusted Luna server with one designated settlement manager. Fly a race or a shared challenge. |
+
+## Build and verify
+
+Use the .NET 10 SDK, Python 3.9+ and a C compiler in PATH. On Windows use a Visual Studio Developer Command Prompt or Clang. The first command downloads stripped, checksum-verified [reference assemblies](https://github.com/KSPModdingLibs/KSPLibs). They are only used at compile time.
+
+```sh
+python3 tools/references.py
+python3 tools/package.py
+```
+
+The second command builds the .NET Framework 4.7.2 plugin, runs the simulation and diagnostic tests, checks the feature ledger, regenerates the planetary maps, verifies the survey sites and creates both ZIPs and SHA256SUMS in `dist`. For a compile against a local game, run `dotnet build Farbound.csproj -c Release -p:KspManaged="/path/to/Managed"`.
+
+[Runtime verification](docs/Verification.md) explains the optional log checks. [Extensions](docs/Extensions.md) shows how a plugin can register a panel. [Development goal](docs/Goal.md) and [coverage](docs/Coverage.md) track claims individually, including historical plans and features beyond this mod.
+
+Farbound is independent of the creators and publishers of Kerbal Space Program. No proprietary game assemblies, models, audio or textures are distributed. Stock part references resolve through the player's installed game.

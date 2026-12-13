@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../src/Ambience/FlightSound.cs" Link="FlightSound.cs" />
+    <Compile Include="../../src/Ambience/FlightEffects.cs" Link="FlightEffects.cs" />
     <Compile Include="../../src/Ambience/AssemblySound.cs" Link="AssemblySound.cs" />
   </ItemGroup>
 </Project>

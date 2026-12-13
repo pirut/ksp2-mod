@@ -73,7 +73,8 @@ def validate(evidence, matrix):
             if alias not in targets:
                 raise ValueError(f"{key} references undefined source [{alias}]")
         if state in ("Code", "Partial", "Optional") and not any(
-                targets[a].startswith(("../src/", "../GameData/")) for a in aliases):
+                (targets[a].startswith(("../src/", "../GameData/")) or
+                 targets[a] == "../tools/worlds/Clouds.cfg") for a in aliases):
             raise ValueError(f"{key} needs a source or game configuration")
         counts[state] += 1
     return counts

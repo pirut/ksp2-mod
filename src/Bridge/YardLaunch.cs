@@ -13,7 +13,7 @@ namespace Farbound
         internal static bool Build(Blueprint design, Vessel host, int heading)
         {
             if (host == null || host != FlightGlobals.ActiveVessel || !host.loaded || host.packed ||
-                host.isEVA || host.mainBody == null || LunaRelay.GuestMode || TimeWarp.CurrentRateIndex != 0)
+                host.isEVA || !host.IsControllable || host.mainBody == null || LunaRelay.GuestMode || TimeWarp.CurrentRateIndex != 0)
                 throw new InvalidOperationException("Return to a stationary yard at normal time.");
             if (!host.Landed && !SettlementScenario.StableOrbit(host))
                 throw new InvalidOperationException("Land or stabilize the construction orbit.");
@@ -127,8 +127,12 @@ namespace Farbound
             {
                 if (p.protoModuleCrew.Count != 0) throw new InvalidOperationException("Remove crew from the blueprint.");
                 p.vessel = carrier;
-                do { p.flightID = ShipConstruction.GetUniqueFlightID(game.flightState); }
-                while (!ids.Add(p.flightID));
+                for (int attempt = 0; ; attempt++)
+                {
+                    if (attempt >= 16) throw new InvalidOperationException("Could not allocate an independent part ID.");
+                    p.flightID = ShipConstruction.GetUniqueFlightID(game.flightState);
+                    if (p.flightID != 0 && ids.Add(p.flightID)) break;
+                }
                 p.persistentId = FlightGlobals.GetUniquepersistentId();
                 p.missionID = mission;
                 p.launchID = game.launchID;

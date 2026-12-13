@@ -18,7 +18,8 @@ namespace Farbound
         private Texture2D icon, fill, accent;
         private GUIStyle heading, card, small, navigation, selected;
         private Page tab;
-        private bool shown, hidden, editing;
+        private FarboundExtensions.Panel extension;
+        private bool shown, hidden, editing, clearFocus;
         private ControlTypes locked;
         private Rect area;
         private Vector2 scroll;
@@ -83,13 +84,14 @@ namespace Farbound
         private void SetVisible(bool value)
         {
             shown = value;
-            if (!shown) { editing = false; SetLock(ControlTypes.None); }
+            if (!shown) { clearFocus = true; editing = false; SetLock(ControlTypes.None); }
             if (button == null) return;
             if (shown) button.SetTrue(false); else button.SetFalse(false);
         }
 
         private void Select(Page page)
         {
+            extension = null;
             if (page == tab) return;
             pageScroll[(int)tab] = scroll;
             scroll = pageScroll[(int)page];
@@ -113,7 +115,7 @@ namespace Farbound
             if (!shown) return;
             var mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
             bool over = area.Contains(mouse);
-            if (!over && Input.GetMouseButtonDown(0)) editing = false;
+            if (!over && Input.GetMouseButtonDown(0)) { editing = false; clearFocus = true; }
             ControlTypes bits = ControlTypes.None;
             if (over)
             {
@@ -146,9 +148,12 @@ namespace Farbound
 
         private void Draw(int id)
         {
-            if (Event.current.type == EventType.MouseDown || (editing && Event.current.type == EventType.KeyDown
+            if (clearFocus || Event.current.type == EventType.MouseDown || (editing && Event.current.type == EventType.KeyDown
                 && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.Escape)))
+            {
+                clearFocus = false;
                 GUI.FocusControl(null);
+            }
             GUILayout.BeginHorizontal();
             GUILayout.Label(icon, GUILayout.Width(36), GUILayout.Height(36));
             GUILayout.Label("F A R B O U N D", heading, GUILayout.Height(36));
@@ -197,6 +202,26 @@ namespace Farbound
 
         private void Overview()
         {
+            if (extension != null && !extension.Disposed)
+            {
+                var active = extension;
+                if (GUILayout.Button("<  Mission desk")) { extension = null; scroll = Vector2.zero; return; }
+                GUILayout.Label(active.Title, heading);
+                var skin = GUI.skin;
+                var tint = GUI.color;
+                bool enabled = GUI.enabled;
+                try { active.Draw(); }
+                catch (ExitGUIException) { throw; }
+                catch (Exception ex)
+                {
+                    Debug.LogError("[Farbound] Extension " + active.Id + " stopped: " + ex);
+                    active.Dispose();
+                    extension = null;
+                    GUIUtility.ExitGUI();
+                }
+                finally { GUI.skin = skin; GUI.color = tint; GUI.enabled = enabled; }
+                return;
+            }
             var vessel = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready ? FlightGlobals.ActiveVessel : null;
             GUILayout.Label(vessel != null && vessel.mainBody != null
                 ? vessel.vesselName + "   /   " + vessel.mainBody.bodyName : "Mission desk", heading);
@@ -219,6 +244,26 @@ namespace Farbound
             Link(Page.Drives, DrivePanel.Status());
             Link(Page.Friends, MultiplayerPanel.Status());
             Link(Page.Audio, AmbiencePanel.Status());
+            var registered = FarboundExtensions.Snapshot;
+            if (registered.Length > 0) GUILayout.Label("Installed extensions", small);
+            foreach (var item in registered)
+            {
+                if (item.Disposed) continue;
+                string detail = null;
+                try { detail = item.Summary?.Invoke(); }
+                catch (ExitGUIException) { throw; }
+                catch (Exception ex)
+                {
+                    Debug.LogError("[Farbound] Extension " + item.Id + " summary stopped: " + ex);
+                    item.Dispose();
+                    continue;
+                }
+                if (GUILayout.Button(item.Title + (string.IsNullOrEmpty(detail) ? "" : "   /   " + detail)))
+                {
+                    extension = item;
+                    scroll = Vector2.zero;
+                }
+            }
         }
 
         private void Link(Page page, string detail)

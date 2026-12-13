@@ -7,14 +7,18 @@ namespace Farbound
     {
         internal const string Bay = "FBServiceDrum";
         internal const string Foot = "FBPier";
+        internal const string Arc = "FBArc";
+        internal const int ArcPower = 3;
         internal const int PerBus = 6;
         internal static readonly string[] Facilities = { "Habitat", "Greenhouse", "Drill", "Foundry", "Depot", "Shipyard" };
         internal static readonly string[] Assignments = { "Greenhouse", "Foundry", "Depot" };
         private static readonly int[] Draw = { 1, 2, 2, 3, 0, 4 };
         internal readonly int[] Installed = new int[6], Active = new int[6];
         internal int Reactors, Hearths, Frames, Feet, Ports, Required, Used;
+        internal int Arcs, Deployed;
+        internal bool Spinning;
         internal int Available => Reactors * PerBus;
-        internal int Sections => Installed[0] + Installed[1] + Installed[2] + Installed[3] + Installed[4] + Installed[5];
+        internal int Sections => Installed[0] + Installed[1] + Installed[2] + Installed[3] + Installed[4] + Installed[5] + Arcs;
 
         internal void Add(string part, string assignment)
         {
@@ -28,6 +32,11 @@ namespace Farbound
                 case "FBSpine": Frames++; break;
                 case Foot: Feet++; break;
                 case "FBMooring": Ports++; break;
+                case Arc:
+                    Arcs++;
+                    bool extended;
+                    if (bool.TryParse(assignment, out extended) && extended) Deployed++;
+                    break;
                 case Bay:
                     if (assignment == "Foundry") Installed[3]++;
                     else if (assignment == "Depot") Installed[4]++;
@@ -38,7 +47,7 @@ namespace Farbound
 
         // Priority gives residents and food first claim on the internal power bus.
         // Passive stores stay accessible if the power section disconnects.
-        internal void Dispatch(bool surface)
+        internal void Dispatch(bool surface, bool stableOrbit = false)
         {
             Required = Used = 0;
             for (int i = 0; i < Installed.Length; i++)
@@ -49,11 +58,21 @@ namespace Farbound
                 Active[i] = Draw[i] == 0 ? count : Math.Min(count, (Available - Used) / Draw[i]);
                 Used += Active[i] * Draw[i];
             }
+            // A single station circuit runs after all fixed services. Docking two
+            // deployed rotors inhibits both until the crew chooses which to stow.
+            Spinning = false;
+            if (surface || !stableOrbit || Deployed != 1 || Hearths == 0) return;
+            Required += ArcPower;
+            if (Available - Used < ArcPower) return;
+            Used += ArcPower;
+            Spinning = true;
         }
 
         internal int Bonus(string facility)
         {
             int index = Array.IndexOf(Facilities, facility);
+            if (Spinning && index == 0) return Math.Min(3, Active[0] + 2);
+            if (Spinning && index == 1) return Math.Min(3, Active[1] + 1);
             return index >= 0 ? Active[index] : 0;
         }
     }
