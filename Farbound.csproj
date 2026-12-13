@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Version>0.1.0</Version>
+    <AssemblyName>Farbound</AssemblyName>
+    <RootNamespace>Farbound</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <KspManaged Condition="'$(KspManaged)' == ''">$(MSBuildProjectDirectory)/.build/refs</KspManaged>
+    <FrameworkPathOverride>$(KspManaged)</FrameworkPathOverride>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=/Farbound</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <Reference Include="$(KspManaged)/mscorlib.dll;$(KspManaged)/System.dll;$(KspManaged)/System.Core.dll;$(KspManaged)/System.Xml.dll;$(KspManaged)/Assembly-CSharp*.dll;$(KspManaged)/UnityEngine*.dll;$(KspManaged)/KSPAssets.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="CheckKsp" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(KspManaged)/Assembly-CSharp.dll')" Text="Run python3 tools/references.py or specify -p:KspManaged=... pointing at KSP 1.12.5's Managed directory."/>
+  </Target>
+</Project>
