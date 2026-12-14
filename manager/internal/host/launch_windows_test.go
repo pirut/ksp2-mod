@@ -28,7 +28,13 @@ func TestNativeLaunch(t *testing.T) {
 		t.Fatal("Second manager instance accepted")
 	}
 	dir := filepath.Join(t.TempDir(), "Test Profile")
-	fixture(t, dir)
+	// Unlike the file-only fixtures, leave KSP_x64.exe absent for the linker.
+	write(t, filepath.Join(dir, "GameData", "Squad", "stock.cfg"), "fixture")
+	write(t, filepath.Join(dir, "KSP_x64_Data", "Managed", "Assembly-CSharp.dll"), "fixture")
+	expectedDir, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	src := filepath.Join(dir, "probe.go")
 	write(t, src, `package main
 
@@ -65,12 +71,15 @@ func main() {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		want := dir + "|"
+		// The runner may use both a long path and an 8.3 alias for its temporary folder.
+		cwd, args, reported := strings.Cut(string(data), "|")
+		actualDir, statErr := os.Stat(cwd)
+		wantArgs := ""
 		if smoke {
-			want += "-farbound-smoke"
+			wantArgs = "-farbound-smoke"
 		}
-		if !strings.EqualFold(string(data), want) {
-			t.Errorf("Child reported %q, wanted %q", data, want)
+		if !reported || statErr != nil || !os.SameFile(actualDir, expectedDir) || args != wantArgs {
+			t.Errorf("Child reported %q, wanted directory %q with arguments %q", data, dir, wantArgs)
 		}
 		if running, err := Running(); err != nil || !running {
 			t.Errorf("Process not found. %v", err)
