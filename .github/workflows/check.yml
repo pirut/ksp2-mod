@@ -21,9 +21,15 @@ jobs:
           dotnet-version: '10.0.x'
       - run: python3 tools/references.py
       - run: python3 tools/package.py
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Build and test Farbound Manager
+        run: python3 tools/manager.py
       - name: Check packaged bytes
         working-directory: dist
-        run: sha256sum -c SHA256SUMS
+        run: sha256sum -c SHA256SUMS Farbound-Manager-*.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: Farbound-preview
@@ -31,3 +37,29 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  windows:
+    name: Windows manager
+    runs-on: windows-latest
+    needs: verify
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Farbound-preview
+          path: dist
+      - name: Test native Windows file operations
+        run: python tools/manager.py --test-only
+      - name: Verify publisher archives in a disposable game folder
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        working-directory: manager
+        env:
+          FARBOUND_CHECK_PUBLISHERS: '1'
+        run: go test -count=1 -v -run '^TestPublisherArchives$' .

@@ -1,0 +1,40 @@
+FARBOUND MANAGER 0.1.0  /  WINDOWS x64
+Includes Farbound 0.2.0 Core and Full for Kerbal Space Program 1.12.5.
+
+1. Extract this entire ZIP to a folder outside KSP. Run Farbound Manager.exe.
+   This is an unsigned preview. It opens a local window in Edge, Chrome or
+   your default browser. Use an ordinary Windows account.
+
+2. Close KSP. Choose Connect KSP and Make a clean copy.
+   Select the folder containing KSP_x64.exe. Select an existing parent
+   folder on a local drive, such as D:\Games, outside your original game.
+   The new folder name must be unused. Allow room for another game copy.
+   Keep your usual saves and a separate backup outside this test folder.
+
+3. Start with Full for the extra worlds. Leave clouds off for the first run.
+   Choose Install Full, review the plugins and choose Download & install.
+   The manager checks each download against a known SHA-256 checksum.
+   For a game managed by CKAN, install dependencies in CKAN and rescan.
+   No account is needed. Farbound is bundled. KSP and third-party mods
+   are not included. This manager does not download the game.
+
+4. Open Diagnostics and choose Run diagnostics. In a fresh sandbox, press
+   Ctrl + Shift + B. Use Home > Check installation and choose Check Full.
+   Check that both Oriven and Caldris are present before committing a save.
+   Build a small powered vessel with a Farbound part in the VAB. Launch,
+   quicksave, reload and exit the game. Select Scan again in Diagnostics.
+   Export summary saves the results of these checks without the raw log.
+   For normal play, choose Launch KSP on Overview.
+
+5. Backups holds your save snapshots and previous Farbound folder.
+   Keep each save with its original edition. Never open a Farbound save
+   while its mod or planetary system is absent. Create another clean copy
+   to try Core. Disabling Farbound leaves its dependencies in place.
+
+Use Exit manager to end the session. Closing the window without exiting can
+leave the local session open for about three minutes. Run the EXE again
+to reconnect. A new manager download brings its own Farbound build.
+
+Source and help
+https://github.com/pirut/ksp2-mod/tree/main/manager
+https://github.com/pirut/ksp2-mod/blob/main/docs/Verification.md

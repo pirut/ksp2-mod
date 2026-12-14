@@ -2,7 +2,7 @@
 
 **A KSP 1.12.5 expansion for building settlements and flying to other stars.** Establish an industrial outpost, prove a freight route with a flight, then use the supplies to build a ship in orbit. Where you land your first refinery changes what you can build next.
 
-**0.2.0 preview** · [Windows setup](#install-on-windows) · [First flight](docs/Exploration.md) · [What works and what remains](docs/Coverage.md) · [Source research](docs/Promises.md)
+**0.2.0 preview** · [Farbound Manager](manager/README.md) · [Windows setup](#install-on-windows) · [First flight](docs/Exploration.md) · [What works and what remains](docs/Coverage.md) · [Source research](docs/Promises.md)
 
 This is an early, unofficial mod. The combined plugin has compiled against the 1.12.5 API. Live launches, save compatibility, world loading, audio and multiplayer have yet to be verified. Use a fresh sandbox in a separate copy of KSP. Keep existing saves and installations untouched.
 
@@ -14,6 +14,10 @@ This is an early, unofficial mod. The combined plugin has compiled against the 1
 - Plan system changes while paused, adjust control surfaces, organize a common agency, advance through four research tiers and film an approach with Studio.
 
 ## Install on Windows
+
+**Farbound Manager for Windows x64** bundles both editions. Download the [latest successful preview artifact](https://github.com/pirut/ksp2-mod/actions/workflows/check.yml), extract the manager ZIP outside KSP and start **Farbound Manager.exe**. Choose **Connect KSP → Make a clean copy**. Review missing plugins before installing, then use **Diagnostics → Run diagnostics** for your first flight. See the [manager guide](manager/README.md) for save backups, rollbacks and version checks.
+
+### Manual setup
 
 Use a **built ZIP**. The green Code button downloads source without a DLL or generated terrain. The package contains only Farbound. Install dependencies separately through [CKAN](https://github.com/KSP-CKAN/CKAN/releases) or their project pages.
 

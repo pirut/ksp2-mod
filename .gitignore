@@ -20,3 +20,10 @@ __pycache__/
 /GameData/Farbound/Plugins/
 /saves/
 /KSP*/
+
+# Local payloads and rendered manager artwork
+/manager/bundle/
+/manager/ui/media/
+/manager/*.exe
+/manager/*.syso
+/manager/manager
