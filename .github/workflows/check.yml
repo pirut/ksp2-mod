@@ -63,3 +63,8 @@ jobs:
         env:
           FARBOUND_CHECK_PUBLISHERS: '1'
         run: go test -count=1 -v -run '^TestPublisherArchives$' .
+      - name: Check native launch, diagnostic flag and duplicate process guard
+        working-directory: manager
+        env:
+          FARBOUND_TEST_LAUNCH: '1'
+        run: go test -count=1 -v -run '^TestNativeLaunch$' ./internal/host

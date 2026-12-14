@@ -1,26 +1,26 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Farbound Manager</title>
-<link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
-<script src="icons.js" defer></script>
-<script src="app.js" defer></script>
-</head>
-<body>
-<aside id="rail"></aside>
-<main>
-<header id="top"></header>
-<div id="view"><div class="intro">Opening Farbound…</div></div>
-</main>
-<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
-<dialog id="wait" aria-labelledby="wait-title">
-  <div class="load"><i></i><b id="wait-title">Checking files</b></div>
-  <progress></progress><small id="bytes"></small>
-</dialog>
-<div id="toast" hidden role="status"></div>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Farbound Manager</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="icons.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <aside id="rail"></aside>
+    <main>
+      <header id="top"></header>
+      <div id="view"><div class="intro">Opening Farbound…</div></div>
+    </main>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <dialog id="wait" aria-labelledby="wait-title">
+      <div class="load"><i></i><b id="wait-title">Checking files</b></div>
+      <progress></progress><small id="bytes"></small>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+  </body>
 </html>
